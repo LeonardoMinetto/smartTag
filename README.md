@@ -28,7 +28,6 @@ O acelerômetro fornece o pico de impacto e a aceleração resultante da carga. 
 Uma ocorrência é adicionada ao histórico quando uma leitura ultrapassa um desses limites. Um novo registro do mesmo tipo só é criado depois que a leitura volta ao normal e sai novamente do parâmetro.
 
 ## Executar localmente
-
 Execute o comando `python3 -m http.server 8000`.
 
 Acesse `http://localhost:8000`.
