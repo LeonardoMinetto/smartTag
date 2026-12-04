@@ -1,4 +1,8 @@
 import { db, auth } from "./firebase.js";
+import {
+    buildHistoryQuery,
+    onPeriodChange
+} from "./historyFilters.js";
 
 import {
     ref,
@@ -290,13 +294,9 @@ function listenChartEvents() {
     analyticsElements.status.textContent =
         "Carregando estatísticas...";
 
-    const eventsRef = query(
-
-        ref(db, `devices/${DEVICE_ID}/events`),
-
-        orderByChild("received_at"),
-
-        limitToLast(MAX_EVENTS)
+    const eventsRef = buildHistoryQuery(
+        `devices/${DEVICE_ID}/events`,
+        MAX_EVENTS
     );
 
     unsubscribeCharts = onValue(
@@ -390,4 +390,14 @@ onAuthStateChanged(auth, (user) => {
     }
 
     listenChartEvents();
+});
+
+onPeriodChange(() => {
+
+    if (auth.currentUser) {
+
+        clearCharts();
+
+        listenChartEvents();
+    }
 });

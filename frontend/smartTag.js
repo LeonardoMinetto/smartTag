@@ -1,5 +1,9 @@
 import { db, auth } from "./firebase.js";
 import {
+    buildHistoryQuery,
+    onPeriodChange
+} from "./historyFilters.js";
+import {
   ref,
   onValue,
   query,
@@ -192,12 +196,12 @@ if (missingElements.length > 0) {
     elements.dashboardStatus.textContent = "Sincronizando dados...";
     setLoading(true);
     const version = subscriptionVersion;
-    const eventsQuery = query(
-      ref(db, `devices/${DEVICE_ID}/events`),
-      orderByChild("received_at"),
-      limitToLast(MAX_EVENTS),
+    const eventsRef = buildHistoryQuery(
+        `devices/${DEVICE_ID}/events`,
+        MAX_EVENTS,
+        MAX_EVENTS
     );
-    unsubscribe = onValue(eventsQuery, (snapshot) => {
+    unsubscribe = onValue(eventsRef, (snapshot) => {
       if (version !== subscriptionVersion) return;
       const events = [];
       snapshot.forEach((child) => {
@@ -257,6 +261,14 @@ if (missingElements.length > 0) {
   });
   elements.refreshButton.addEventListener("click", () => {
     if (auth.currentUser) {
+      listenEvents();
+    }
+  });
+  onPeriodChange(() => {
+    if (auth.currentUser) {
+      occurrences = [];
+      renderOccurrences();
+      renderTelemetry(null);
       listenEvents();
     }
   });

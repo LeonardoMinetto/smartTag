@@ -97,7 +97,7 @@
               </svg>
             </div>
             <div>
-              <span class="metric-label">Temperatura no último evento</span>
+              <span class="metric-label">Temperatura do evento exibido</span>
               <strong><span id="temperatureValue">--</span><small> °C</small></strong>
             </div>
             <span class="quality" id="temperatureQuality">Sem dados</span>
@@ -111,7 +111,7 @@
               </svg>
             </div>
             <div>
-              <span class="metric-label">Eventos carregados</span>
+              <span class="metric-label">Eventos exibidos</span>
               <strong id="messageValue">--</strong>
             </div>
             <span class="quality">Últimos 20 registros</span>
@@ -120,6 +120,54 @@
 
         <p class="simulation-note">Dados recebidos do Firebase. Registros de teste simulados via MQTT.</p>
       </section>
+
+
+      <section class="history-filter-section">
+
+          <div class="history-filter-header">
+              <h2>Histórico de monitoramento</h2>
+
+              <p>Selecione o período que deseja analisar.</p>
+          </div>
+
+          <form id="historyFilterForm">
+
+              <div class="filter-field">
+
+                  <label for="startDate">Data inicial</label>
+
+                  <input type="date" id="startDate" required>
+
+              </div>
+
+              <div class="filter-field">
+
+                  <label for="endDate">Data final</label>
+
+                  <input type="date" id="endDate" required>
+
+              </div>
+
+              <div class="filter-actions">
+
+                  <button type="submit" id="applyFilter">
+                      Aplicar filtro
+                  </button>
+
+                  <button type="button" id="clearFilter">
+                      Limpar filtro
+                  </button>
+
+              </div>
+
+          </form>
+
+          <p id="filterStatus" role="status">
+              Exibindo registros recentes.
+          </p>
+
+      </section>
+
 
       <section class="tracking-section">
         <div class="tracking-header">
@@ -139,7 +187,7 @@
 
             <span>
                 <i class="legend-marker legend-location"></i>
-                Última localização
+                Última posição da consulta
             </span>
 
             <span>
@@ -176,7 +224,7 @@
             <strong id="gpsSatellites">--</strong>
           </div>
           <div class="gps-card">
-            <span>Última localização recebida</span>
+            <span>Horário da posição exibida</span>
             <strong id="gpsLastUpdate">--</strong>
           </div>
           <div class="gps-card">
@@ -222,7 +270,7 @@
 
               <h3>Intensidade dos impactos</h3>
 
-              <p>Últimos 20 impactos registrados</p>
+              <p>Até 20 impactos da consulta</p>
 
               <div class="chart-container">
                   <canvas id="impactChart"></canvas>
@@ -232,7 +280,7 @@
 
           <div class="chart-card">
 
-              <h3>Ocorrências por dia</h3>
+              <h3>Ocorrências por dia de recebimento</h3>
 
               <p>Distribuição dos impactos analisados</p>
 
@@ -274,7 +322,7 @@
 
             <div class="instrument-values">
               <div>
-                <span>Último impacto</span>
+                <span>Último impacto da consulta</span>
                 <strong><span id="impactValue">--</span><small> g</small></strong>
                 <span class="quality" id="impactQuality">Sem dados</span>
               </div>
