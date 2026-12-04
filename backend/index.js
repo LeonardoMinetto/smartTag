@@ -2,62 +2,84 @@ const mqtt = require("mqtt");
 const db = require("./firebase");
 
 const BROKER_URL = process.env.MQTT_BROKER_URL;
-const MQTT_TOPIC = "smarttag/+/events";
+const MQTT_TOPICS = [
+    "smarttag/+/events",
+    "smarttag/+/location"
+];
 
 const client = mqtt.connect(BROKER_URL);
 
 client.on("connect", () => {
     console.log("Conectado ao broker MQTT");
 
-    client.subscribe(MQTT_TOPIC, { qos: 1 }, (error) => {
+    client.subscribe(MQTT_TOPICS, { qos: 1 }, (error) => {
         if (error) {
             console.error("Erro na inscrição:", error.message);
         } else {
-            console.log("Inscrito no tópico:", MQTT_TOPIC);
+            console.log("Inscrito nos tópicos:", MQTT_TOPICS);
         }
     });
 });
 
 client.on("message", async (topic, message) => {
     try {
+        const [prefix, deviceId, messageType] = topic.split("/");
+
         const data = JSON.parse(message.toString());
 
-        const deviceId = topic.split("/")[1];
-
-        // Validação básica da mensagem
-        if (
-            !data ||
-            data.impact !== true ||
-            !Number.isFinite(data.acceleration_mps2)
-        ) {
-            console.warn("Evento inválido. Mensagem descartada.");
-            return;
-        }
-
         if (!/^[a-zA-Z0-9_-]+$/.test(deviceId)) {
-            console.warn("Identificador de dispositivo inválido.");
+            console.warn("Dispositivo inválido");
             return;
         }
 
-        console.log("\nNovo evento recebido");
-        console.log("Dispositivo:", deviceId);
-        console.log("Impacto:", data.impact);
-        console.log("Aceleração:", data.acceleration_mps2, "m/s²");
-        console.log("Temperatura interna:", data.temperature_c, "°C");
-        console.log("GPS válido:", data.position_valid);
+        switch (messageType) {
 
-        if (data.gps_available && data.position_valid) {
-            console.log("Latitude:", data.latitude_deg);
-            console.log("Longitude:", data.longitude_deg);
+            case "events":
+
+                if (
+                    !data ||
+                    data.impact !== true ||
+                    !Number.isFinite(data.acceleration_mps2)
+                ) {
+                    console.warn("Evento inválido");
+                    return;
+                }
+
+                const eventId = await saveEvent(deviceId, data);
+
+                console.log("\nNovo impacto recebido");
+                console.log("Dispositivo:", deviceId);
+                console.log("Aceleração:", data.acceleration_mps2);
+                console.log("Evento salvo:", eventId);
+
+                break;
+
+            case "location":
+
+                if (!isValidLocation(data)) {
+                    console.warn("Localização GPS inválida");
+                    return;
+                }
+
+                const locationId = await saveLocation(deviceId, data);
+
+                console.log("\nNova localização recebida");
+                console.log("Dispositivo:", deviceId);
+                console.log("Latitude:", data.latitude_deg);
+                console.log("Longitude:", data.longitude_deg);
+                console.log("Velocidade:", data.speed_kmh, "km/h");
+                console.log("Localização salva:", locationId);
+
+                break;
+
+            default:
+
+                console.warn("Tipo de mensagem desconhecido");
+                break;
         }
-
-        const eventId = await saveEvent(deviceId, data);
-
-        console.log("Evento salvo no Firebase!");
-        console.log("ID do evento:", eventId);
 
     } catch (error) {
-        console.error("Erro ao processar evento:", error.message);
+        console.error("Erro ao processar mensagem:", error.message);
     }
 });
 
@@ -74,4 +96,45 @@ async function saveEvent(deviceId, data) {
     });
 
     return eventRef.key;
+}
+
+function isValidLocation(data) {
+    return (
+        data !== null &&
+        typeof data === "object" &&
+
+        data.position_valid === true &&
+
+        Number.isFinite(data.latitude_deg) &&
+        Number.isFinite(data.longitude_deg) &&
+
+        data.latitude_deg >= -90 &&
+        data.latitude_deg <= 90 &&
+
+        data.longitude_deg >= -180 &&
+        data.longitude_deg <= 180
+    );
+}
+
+
+async function saveLocation(deviceId, data) {
+
+    const deviceRef = db.ref(`devices/${deviceId}`);
+
+    const locationId = deviceRef
+        .child("locations")
+        .push()
+        .key;
+
+    const location = {
+        ...data,
+        received_at: Date.now()
+    };
+
+    await deviceRef.update({
+        [`locations/${locationId}`]: location,
+        last_location: location
+    });
+
+    return locationId;
 }

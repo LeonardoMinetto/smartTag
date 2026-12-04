@@ -11,8 +11,17 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2307111f'/%3E%3Cpath d='M19 16h20l8 8v24H19z' fill='none' stroke='%232ed3c6' stroke-width='5' stroke-linejoin='round'/%3E%3Ccircle cx='38' cy='26' r='4' fill='%23c8f169'/%3E%3Cpath d='M26 38h14' stroke='%23f7fafc' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"
     />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
     <link rel="stylesheet" href="./styles.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script type="module" src="./smartTag.js"></script>
+    <script type="module" src="./map.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js"></script>
+    <script type="module" src="./charts.js"></script>
+
   </head>
   <body>
     <main class="page">
@@ -111,6 +120,130 @@
 
         <p class="simulation-note">Dados recebidos do Firebase. Registros de teste simulados via MQTT.</p>
       </section>
+
+      <section class="tracking-section">
+        <div class="tracking-header">
+          <div>
+            <h2>Rastreamento GPS</h2>
+            <p id="gpsStatus">Aguardando localização...</p>
+          </div>
+
+          <button id="centerMapButton" type="button">
+            Centralizar mapa
+          </button>
+        </div>
+
+        <div id="trackingMap"></div>
+
+        <div class="map-legend">
+
+            <span>
+                <i class="legend-marker legend-location"></i>
+                Última localização
+            </span>
+
+            <span>
+                <i class="legend-marker legend-route"></i>
+                Trajeto registrado
+            </span>
+
+            <span>
+                <i class="legend-marker legend-impact"></i>
+                Impacto detectado
+            </span>
+
+        </div>
+
+        <div class="gps-grid">
+          <div class="gps-card">
+            <span>Latitude</span>
+            <strong id="gpsLatitude">--</strong>
+          </div>
+          <div class="gps-card">
+            <span>Longitude</span>
+            <strong id="gpsLongitude">--</strong>
+          </div>
+          <div class="gps-card">
+            <span>Velocidade</span>
+            <strong id="gpsSpeed">--</strong>
+          </div>
+          <div class="gps-card">
+            <span>Altitude</span>
+            <strong id="gpsAltitude">--</strong>
+          </div>
+          <div class="gps-card">
+            <span>Satélites</span>
+            <strong id="gpsSatellites">--</strong>
+          </div>
+          <div class="gps-card">
+            <span>Última localização recebida</span>
+            <strong id="gpsLastUpdate">--</strong>
+          </div>
+          <div class="gps-card">
+            <span>Posições exibidas</span>
+            <strong id="gpsPositionCount">0</strong>
+          </div>
+        </div>
+      </section>
+
+
+      <section class="analytics-section">
+
+          <div class="analytics-header">
+
+              <h2>Estatísticas de ocorrências</h2>
+
+              <p id="analyticsStatus">
+                  Aguardando dados...
+              </p>
+
+          </div>
+
+          <div class="analytics-summary">
+
+              <div class="analytics-card">
+                  <span>Impactos analisados</span>
+                  <strong id="analyticsCount">--</strong>
+              </div>
+
+              <div class="analytics-card">
+                  <span>Maior impacto</span>
+                  <strong id="analyticsMax">--</strong>
+              </div>
+
+              <div class="analytics-card">
+                  <span>Impacto médio</span>
+                  <strong id="analyticsAverage">--</strong>
+              </div>
+
+          </div>
+
+          <div class="chart-card">
+
+              <h3>Intensidade dos impactos</h3>
+
+              <p>Últimos 20 impactos registrados</p>
+
+              <div class="chart-container">
+                  <canvas id="impactChart"></canvas>
+              </div>
+
+          </div>
+
+          <div class="chart-card">
+
+              <h3>Ocorrências por dia</h3>
+
+              <p>Distribuição dos impactos analisados</p>
+
+              <div class="chart-container">
+                  <canvas id="frequencyChart"></canvas>
+              </div>
+
+          </div>
+
+      </section>
+
 
       <section class="occurrences" aria-labelledby="occurrencesTitle">
         <div class="occurrences-heading">
