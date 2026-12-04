@@ -1,5 +1,8 @@
 import { db, auth } from "./firebase.js";
-
+import {
+    buildHistoryQuery,
+    onPeriodChange
+} from "./historyFilters.js";
 import {
     ref,
     onValue,
@@ -261,10 +264,9 @@ function listenLocations() {
     gpsElements.status.textContent =
         "Sincronizando localizações...";
 
-    const locationsRef = query(
-        ref(db, `devices/${DEVICE_ID}/locations`),
-        orderByChild("received_at"),
-        limitToLast(MAX_LOCATIONS)
+    const locationsRef = buildHistoryQuery(
+        `devices/${DEVICE_ID}/locations`,
+        MAX_LOCATIONS
     );
 
     unsubscribeLocations = onValue(
@@ -313,10 +315,9 @@ function listenImpactEvents() {
         unsubscribeImpacts();
     }
 
-    const eventsRef = query(
-        ref(db, `devices/${DEVICE_ID}/events`),
-        orderByChild("received_at"),
-        limitToLast(MAX_IMPACTS)
+    const eventsRef = buildHistoryQuery(
+        `devices/${DEVICE_ID}/events`,
+        MAX_IMPACTS
     );
 
     unsubscribeImpacts = onValue(
@@ -423,3 +424,17 @@ gpsElements.centerButton.addEventListener(
 
     }
 );
+
+onPeriodChange(() => {
+
+    if (auth.currentUser) {
+
+        clearMap();
+
+        impactLayer.clearLayers();
+
+        listenLocations();
+
+        listenImpactEvents();
+    }
+});

@@ -709,6 +709,111 @@ svg {
     height: 300px;
 }
 
+
+/* Filtros de histórico */
+
+.history-filter-section {
+    margin: 24px 0;
+    padding: 24px;
+    background: #0d1d2e;
+    border: 1px solid #20384d;
+    border-radius: 16px;
+}
+
+.history-filter-header {
+    margin-bottom: 20px;
+}
+
+.history-filter-header h2 {
+    margin: 0 0 8px;
+    color: #f3f8fc;
+}
+
+.history-filter-header p {
+    color: #8fa5b9;
+    font-size: 14px;
+}
+
+#historyFilterForm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+}
+
+.filter-field {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 150px;
+    gap: 8px;
+}
+
+.filter-field label {
+    color: #8fa5b9;
+    font-size: 14px;
+}
+
+.filter-field input {
+    width: 100%;
+    padding: 12px;
+    color: #f3f8fc;
+    background: #07111f;
+    border: 1px solid #20384d;
+    border-radius: 8px;
+    color-scheme: dark;
+    font: inherit;
+}
+
+.filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.filter-actions button {
+    padding: 12px 18px;
+    border-radius: 8px;
+    font: inherit;
+    cursor: pointer;
+}
+
+#applyFilter {
+    color: #07111f;
+    background: #2ed3c6;
+    border: 1px solid #2ed3c6;
+    font-weight: 600;
+}
+
+#clearFilter {
+    color: #8fa5b9;
+    background: transparent;
+    border: 1px solid #20384d;
+}
+
+#filterStatus {
+    margin-top: 16px;
+    color: #8fa5b9;
+    font-size: 13px;
+}
+
+@media (max-width: 600px) {
+
+    #historyFilterForm {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .history-filter-section {
+        padding: 16px;
+    }
+
+    .filter-actions button {
+        flex: 1;
+    }
+}
+
+
 @media (max-width: 700px) {
 
     .analytics-summary {
