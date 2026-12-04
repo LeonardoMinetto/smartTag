@@ -28,11 +28,11 @@
 #define TAG "MAIN"
 
 // Wi-Fi
-#define WIFI_SSID          "AP 404"
-#define WIFI_PASS          "0utr4s3nhaB0@"
+#define WIFI_SSID          "minetto"
+#define WIFI_PASS          "naotemsenha"
 
 // Broker MQTT público sem criptografia
-#define MQTT_BROKER_URI    "mqtt://broker.emqx.io:1883"
+#define MQTT_BROKER_URI    "mqtt://192.168.3.71:1883"
 #define MQTT_TOPIC_IMPACT  "testtopic/dados"
 #define MQTT_QUEUE_LENGTH  8
 
