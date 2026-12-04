@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Telemetria básica da tag de monitoramento de cargas." />
     <meta name="theme-color" content="#07111f" />
-    <title>SmartTag | Telemetria</title>
+    <title>SmartTag</title>
     <link
       rel="icon"
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2307111f'/%3E%3Cpath d='M19 16h20l8 8v24H19z' fill='none' stroke='%232ed3c6' stroke-width='5' stroke-linejoin='round'/%3E%3Ccircle cx='38' cy='26' r='4' fill='%23c8f169'/%3E%3Cpath d='M26 38h14' stroke='%23f7fafc' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="./styles.css" />
-    <script defer src="./smartTag.js"></script>
+    <script type="module" src="./smartTag.js"></script>
   </head>
   <body>
     <main class="page">
@@ -28,9 +28,8 @@
           <strong>SmartTag</strong>
         </div>
 
-        <div class="connection" role="status">
-          <span aria-hidden="true"></span>
-          Tag online
+        <div class="connection" id="dashboardStatus" role="status">
+          Aguardando conexão
         </div>
       </header>
 
@@ -39,15 +38,15 @@
           <div>
             <p>Tag ST-042</p>
             <h1 id="telemetryTitle">Telemetria da tag</h1>
-            <span>Última atualização: <time id="lastUpdate">agora</time></span>
+            <span>Última atualização: <time id="lastUpdate">--</time></span>
           </div>
 
-          <button id="refreshButton" type="button" aria-label="Atualizar leitura da tag">
+          <button id="refreshButton" type="button" aria-label="Sincronizar dados da tag">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 11a8 8 0 1 0-2.3 5.7" />
               <path d="M20 4v7h-7" />
             </svg>
-            <span id="refreshLabel">Atualizar leitura</span>
+            <span id="refreshLabel">Sincronizar dados</span>
           </button>
         </div>
 
@@ -61,10 +60,10 @@
             </div>
             <div>
               <span class="metric-label">Bateria</span>
-              <strong><span id="batteryValue">87</span><small>%</small></strong>
+              <strong><span id="batteryValue">--</span><small>%</small></strong>
             </div>
-            <div id="batteryProgress" class="progress" role="progressbar" aria-label="Nível da bateria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="87">
-              <span id="batteryBar" style="width: 87%"></span>
+            <div id="batteryProgress" class="progress" role="progressbar" aria-label="Nível da bateria" aria-valuemin="0" aria-valuemax="100">
+              <span id="batteryBar" style="width: 0%"></span>
             </div>
           </article>
 
@@ -76,9 +75,9 @@
             </div>
             <div>
               <span class="metric-label">Sinal</span>
-              <strong><span id="signalValue">−62</span><small> dBm</small></strong>
+              <strong><span id="signalValue">--</span><small> dBm</small></strong>
             </div>
-            <span class="quality" id="signalQuality">Bom</span>
+            <span class="quality" id="signalQuality">Sem dados</span>
           </article>
 
           <article class="metric-card">
@@ -89,10 +88,10 @@
               </svg>
             </div>
             <div>
-              <span class="metric-label">Temperatura interna</span>
-              <strong><span id="temperatureValue">22,6</span><small> °C</small></strong>
+              <span class="metric-label">Temperatura no último evento</span>
+              <strong><span id="temperatureValue">--</span><small> °C</small></strong>
             </div>
-            <span class="quality" id="temperatureQuality">Normal</span>
+            <span class="quality" id="temperatureQuality">Sem dados</span>
           </article>
 
           <article class="metric-card">
@@ -103,14 +102,14 @@
               </svg>
             </div>
             <div>
-              <span class="metric-label">Mensagens recebidas</span>
-              <strong id="messageValue">124</strong>
+              <span class="metric-label">Eventos carregados</span>
+              <strong id="messageValue">--</strong>
             </div>
-            <span class="quality">Nesta sessão</span>
+            <span class="quality">Últimos 20 registros</span>
           </article>
         </div>
 
-        <p class="simulation-note">Dados simulados localmente para a primeira versão.</p>
+        <p class="simulation-note">Dados recebidos do Firebase. Registros de teste simulados via MQTT.</p>
       </section>
 
       <section class="occurrences" aria-labelledby="occurrencesTitle">
@@ -137,18 +136,18 @@
                 <span>Acelerômetro</span>
                 <h3>Impactos do produto</h3>
               </div>
-              <span class="instrument-status">Coletando</span>
+              <span class="instrument-status">Por evento</span>
             </div>
 
             <div class="instrument-values">
               <div>
-                <span>Pico de impacto</span>
-                <strong><span id="impactValue">0,4</span><small> g</small></strong>
-                <span class="quality" id="impactQuality">Normal</span>
+                <span>Último impacto</span>
+                <strong><span id="impactValue">--</span><small> g</small></strong>
+                <span class="quality" id="impactQuality">Sem dados</span>
               </div>
               <div>
                 <span>Aceleração resultante</span>
-                <strong><span id="accelerationValue">1,0</span><small> g</small></strong>
+                <strong><span id="accelerationValue">--</span><small> m/s²</small></strong>
               </div>
             </div>
           </article>
@@ -166,18 +165,18 @@
                 <span>Giroscópio</span>
                 <h3>Orientação do produto</h3>
               </div>
-              <span class="instrument-status">Coletando</span>
+              <span class="instrument-status">Não disponível</span>
             </div>
 
             <div class="instrument-values">
               <div>
                 <span>Inclinação</span>
-                <strong><span id="orientationValue">4,2</span><small>°</small></strong>
-                <span class="quality" id="orientationQuality">Correta</span>
+                <strong><span id="orientationValue">--</span><small>°</small></strong>
+                <span class="quality" id="orientationQuality">Sem dados</span>
               </div>
               <div>
                 <span>Velocidade angular</span>
-                <strong><span id="angularVelocityValue">1,8</span><small> °/s</small></strong>
+                <strong><span id="angularVelocityValue">--</span><small> °/s</small></strong>
               </div>
             </div>
           </article>
@@ -186,23 +185,23 @@
         <div class="parameter-summary" aria-label="Parâmetros de referência">
           <div>
             <span>Bateria</span>
-            <strong>mín. 20%</strong>
+            <strong>mín. 20% (demonstração — não implementado)</strong>
           </div>
           <div>
             <span>Sinal</span>
-            <strong>mín. −80 dBm</strong>
+            <strong>mín. −80 dBm (demonstração — não implementado)</strong>
           </div>
           <div>
             <span>Temperatura</span>
-            <strong>18 a 28 °C</strong>
+            <strong>18 a 28 °C (demonstração — não implementado)</strong>
           </div>
           <div>
             <span>Impacto</span>
-            <strong>máx. 3 g</strong>
+            <strong>35 m/s² (firmware)</strong>
           </div>
           <div>
             <span>Inclinação</span>
-            <strong>máx. 30°</strong>
+            <strong>máx. 30° (demonstração — não implementado)</strong>
           </div>
         </div>
 

@@ -1,26 +1,24 @@
-"use strict";
+import { db, auth } from "./firebase.js";
+import {
+  ref,
+  onValue,
+  query,
+  orderByChild,
+  limitToLast,
+} from "https://www.gstatic.com/firebasejs/13.3.0/firebase-database.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
-const elements = {
-  batteryValue: document.querySelector("#batteryValue"),
-  batteryBar: document.querySelector("#batteryBar"),
-  batteryProgress: document.querySelector("#batteryProgress"),
-  signalValue: document.querySelector("#signalValue"),
-  signalQuality: document.querySelector("#signalQuality"),
-  temperatureValue: document.querySelector("#temperatureValue"),
-  temperatureQuality: document.querySelector("#temperatureQuality"),
-  messageValue: document.querySelector("#messageValue"),
-  lastUpdate: document.querySelector("#lastUpdate"),
-  refreshButton: document.querySelector("#refreshButton"),
-  refreshLabel: document.querySelector("#refreshLabel"),
-  impactValue: document.querySelector("#impactValue"),
-  impactQuality: document.querySelector("#impactQuality"),
-  accelerationValue: document.querySelector("#accelerationValue"),
-  orientationValue: document.querySelector("#orientationValue"),
-  orientationQuality: document.querySelector("#orientationQuality"),
-  angularVelocityValue: document.querySelector("#angularVelocityValue"),
-  occurrenceCount: document.querySelector("#occurrenceCount"),
-  occurrenceList: document.querySelector("#occurrenceList"),
-};
+const DEVICE_ID = "ST-042";
+const MAX_EVENTS = 20;
+const GRAVITY = 9.80665;
+
+const elements = Object.fromEntries([
+  "batteryValue", "batteryBar", "batteryProgress", "signalValue", "signalQuality",
+  "temperatureValue", "temperatureQuality", "messageValue", "lastUpdate",
+  "refreshButton", "refreshLabel", "impactValue", "impactQuality",
+  "accelerationValue", "orientationValue", "orientationQuality",
+  "angularVelocityValue", "occurrenceCount", "occurrenceList", "dashboardStatus",
+].map((id) => [id, document.getElementById(id)]));
 
 const missingElements = Object.entries(elements)
   .filter(([, element]) => !element)
@@ -29,361 +27,237 @@ const missingElements = Object.entries(elements)
 if (missingElements.length > 0) {
   console.error("Não foi possível iniciar a telemetria. Elementos ausentes:", missingElements);
 } else {
-  // Valores locais de demonstração. Ainda não vêm do ESP32 nem de um broker MQTT.
-  const telemetry = {
-    battery: 87,
-    signal: -62,
-    temperature: 22.6,
-    impact: 0.4,
-    acceleration: 1,
-    orientation: 4.2,
-    angularVelocity: 1.8,
-    messages: 124,
-  };
-
-  const parameters = {
-    batteryMinimum: 20,
-    signalMinimum: -80,
-    temperatureMinimum: 18,
-    temperatureMaximum: 28,
-    impactMaximum: 3,
-    orientationMaximum: 30,
-  };
-
-  const now = Date.now();
-  const occurrences = [
-    {
-      id: 5,
-      type: "impact",
-      title: "Impacto acima do limite",
-      description: "O acelerômetro registrou uma aceleração acima da faixa permitida.",
-      source: "Acelerômetro",
-      evidence: "Aceleração resultante de 5,4 g",
-      value: "5,8 g",
-      limit: "máximo de 3 g",
-      occurredAt: new Date(now - 4 * 60 * 1000),
-    },
-    {
-      id: 4,
-      type: "temperature",
-      title: "Temperatura acima do limite",
-      description: "A carga permaneceu acima da faixa recomendada.",
-      source: "SmartTag",
-      value: "30,4 °C",
-      limit: "máximo de 28 °C",
-      occurredAt: new Date(now - 12 * 60 * 1000),
-    },
-    {
-      id: 3,
-      type: "orientation",
-      title: "Orientação incorreta",
-      description: "A inclinação da carga ultrapassou a posição permitida.",
-      source: "Giroscópio",
-      evidence: "Velocidade angular de 48,3 °/s",
-      value: "64,7°",
-      limit: "máximo de 30°",
-      occurredAt: new Date(now - 24 * 60 * 1000),
-    },
-    {
-      id: 2,
-      type: "signal",
-      title: "Sinal abaixo do recomendado",
-      description: "A comunicação da tag ficou instável.",
-      source: "SmartTag",
-      value: "−84 dBm",
-      limit: "mínimo de −80 dBm",
-      occurredAt: new Date(now - 37 * 60 * 1000),
-    },
-    {
-      id: 1,
-      type: "battery",
-      title: "Nível de bateria baixo",
-      description: "A autonomia estimada entrou na faixa de atenção.",
-      source: "SmartTag",
-      value: "18%",
-      limit: "mínimo de 20%",
-      occurredAt: new Date(now - 74 * 60 * 1000),
-    },
-  ];
-
-  const activeOccurrences = new Set();
-  let nextOccurrenceId = occurrences.length + 1;
-
   const number = new Intl.NumberFormat("pt-BR", {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
-
-  const time = new Intl.DateTimeFormat("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-
-  const occurrenceTime = new Intl.DateTimeFormat("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
   const occurrenceDate = new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
+    day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
   });
+  const time = new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  });
+  let occurrences = [];
+  let unsubscribe = null;
+  let subscriptionVersion = 0;
 
-  function clamp(value, minimum, maximum) {
-    return Math.min(maximum, Math.max(minimum, value));
+  function convertEvent(id, data) {
+    const impactG = data.acceleration_mps2 / GRAVITY;
+
+    return {
+      id: id,
+      type: "impact",
+      title: "Impacto detectado",
+      description: "Evento de impacto registrado pela tag.",
+      source: "Acelerômetro",
+      evidence: `${number.format(data.acceleration_mps2)} m/s²`,
+      value: `${number.format(impactG)} g`,
+      limit: Number.isFinite(data.threshold_mps2)
+        ? `${number.format(data.threshold_mps2)} m/s²`
+        : "Limite não informado",
+      occurredAt: new Date(data.received_at),
+      status: Number.isFinite(data.threshold_mps2)
+        ? (data.acceleration_mps2 > data.threshold_mps2 ? "Fora do limite" : "Dentro do limite")
+        : "Limite não informado",
+    };
   }
 
-  function getSignalQuality(signal) {
-    if (signal >= -67) return "Bom";
-    if (signal >= -80) return "Regular";
-    return "Fraco";
+  function setLoading(loading) {
+    elements.refreshButton.disabled = loading || !auth.currentUser;
+    elements.refreshButton.classList.toggle("is-updating", loading);
+    elements.refreshLabel.textContent = loading ? "Sincronizando…" : "Sincronizar dados";
   }
 
-  function getTemperatureQuality(temperature) {
-    if (temperature < parameters.temperatureMinimum) return "Baixa";
-    if (temperature > parameters.temperatureMaximum) return "Alta";
-    return "Normal";
+  function resetDashboard(message) {
+    occurrences = [];
+    for (const id of [
+      "batteryValue", "signalValue", "temperatureValue", "messageValue",
+      "impactValue", "accelerationValue", "orientationValue", "angularVelocityValue",
+    ]) {
+      elements[id].textContent = "--";
+    }
+    for (const id of [
+      "signalQuality", "temperatureQuality", "impactQuality", "orientationQuality",
+    ]) {
+      elements[id].textContent = "Sem dados";
+      elements[id].classList.remove("warning");
+    }
+    elements.batteryBar.style.width = "0%";
+    elements.batteryProgress.removeAttribute("aria-valuenow");
+    elements.batteryProgress.classList.remove("warning");
+    elements.lastUpdate.textContent = "--";
+    elements.lastUpdate.removeAttribute("datetime");
+    elements.occurrenceCount.textContent = "0 ocorrências";
+    const empty = document.createElement("li");
+    empty.className = "occurrence-empty";
+    empty.textContent = message;
+    elements.occurrenceList.replaceChildren(empty);
   }
 
-  function formatOccurrenceTime(date) {
-    const today = new Date();
-    const isToday = date.toDateString() === today.toDateString();
-    return isToday ? `Hoje, ${occurrenceTime.format(date)}` : occurrenceDate.format(date);
+  function eventDate(event) {
+    if (!Number.isFinite(event.received_at)) return null;
+    const date = new Date(event.received_at);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function appendText(parent, tag, text, className) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    parent.append(node);
+    return node;
+  }
+
+  function renderTelemetry(latestEvent) {
+    // Informações ainda não disponibilizadas pelo firmware.
+    elements.batteryValue.textContent = "--";
+    elements.batteryBar.style.width = "0%";
+    elements.batteryProgress.removeAttribute("aria-valuenow");
+    elements.signalValue.textContent = "--";
+    elements.signalQuality.textContent = "Sem dados";
+    elements.orientationValue.textContent = "--";
+    elements.orientationQuality.textContent = "Sem dados";
+    elements.angularVelocityValue.textContent = "--";
+    elements.accelerationValue.textContent = "--";
+    elements.messageValue.textContent = String(occurrences.length);
+
+    elements.temperatureValue.textContent = "--";
+    elements.temperatureQuality.textContent = "Sem dados";
+    elements.impactValue.textContent = "--";
+    elements.impactQuality.textContent = "Sem dados";
+    elements.impactQuality.classList.remove("warning");
+    elements.lastUpdate.textContent = "--";
+    elements.lastUpdate.removeAttribute("datetime");
+    if (!latestEvent) return;
+
+    if (Number.isFinite(latestEvent.temperature_c)) {
+      elements.temperatureValue.textContent = number.format(latestEvent.temperature_c);
+      elements.temperatureQuality.textContent = "Último evento";
+    }
+    if (Number.isFinite(latestEvent.acceleration_mps2)) {
+      elements.impactValue.textContent = number.format(latestEvent.acceleration_mps2 / GRAVITY);
+      elements.impactQuality.textContent = "Impacto registrado";
+      elements.impactQuality.classList.add("warning");
+    }
+
+    const updatedAt = eventDate(latestEvent);
+    if (updatedAt) {
+      elements.lastUpdate.textContent = time.format(updatedAt);
+      elements.lastUpdate.dateTime = updatedAt.toISOString();
+    }
   }
 
   function renderOccurrences() {
-    elements.occurrenceCount.textContent = `${occurrences.length} ${occurrences.length === 1 ? "ocorrência" : "ocorrências"}`;
+    elements.occurrenceCount.textContent =
+      `${occurrences.length} ${occurrences.length === 1 ? "ocorrência" : "ocorrências"}`;
     elements.occurrenceList.replaceChildren();
-
-    if (occurrences.length === 0) {
-      const empty = document.createElement("li");
-      empty.className = "occurrence-empty";
-      empty.textContent = "Nenhuma ocorrência registrada nesta sessão.";
-      elements.occurrenceList.append(empty);
+    if (!occurrences.length) {
+      appendText(elements.occurrenceList, "li", "Nenhum evento encontrado.", "occurrence-empty");
       return;
     }
 
-    occurrences.forEach((occurrence) => {
+    for (const occurrence of occurrences) {
       const item = document.createElement("li");
       item.className = "occurrence-item";
       item.dataset.type = occurrence.type;
-
-      const marker = document.createElement("span");
-      marker.className = "occurrence-marker";
+      item.dataset.id = occurrence.id;
+      const marker = appendText(item, "span", "", "occurrence-marker");
       marker.setAttribute("aria-hidden", "true");
-
-      const content = document.createElement("div");
-      content.className = "occurrence-content";
-
-      const titleRow = document.createElement("div");
-      titleRow.className = "occurrence-title";
-
-      const title = document.createElement("h3");
-      title.textContent = occurrence.title;
-
-      const status = document.createElement("span");
-      status.textContent = "Fora do limite";
-
-      const description = document.createElement("p");
-      description.textContent = occurrence.description;
-
-      const source = document.createElement("span");
-      source.className = "occurrence-source";
-      source.textContent = occurrence.evidence
-        ? `${occurrence.source} · ${occurrence.evidence}`
-        : occurrence.source;
-
-      const reading = document.createElement("div");
-      reading.className = "occurrence-reading";
-
-      const value = document.createElement("strong");
-      value.textContent = occurrence.value;
-
-      const limit = document.createElement("span");
-      limit.textContent = occurrence.limit;
-
-      const occurredAt = document.createElement("time");
-      occurredAt.dateTime = occurrence.occurredAt.toISOString();
-      occurredAt.textContent = formatOccurrenceTime(occurrence.occurredAt);
-
-      titleRow.append(title, status);
-      content.append(titleRow, description, source);
-      reading.append(value, limit);
-      item.append(marker, content, reading, occurredAt);
+      const content = appendText(item, "div", "", "occurrence-content");
+      const titleRow = appendText(content, "div", "", "occurrence-title");
+      appendText(titleRow, "h3", occurrence.title);
+      appendText(titleRow, "span", occurrence.status);
+      appendText(content, "p", occurrence.description);
+      appendText(content, "span", `${occurrence.source} · ${occurrence.evidence}`, "occurrence-source");
+      const reading = appendText(item, "div", "", "occurrence-reading");
+      appendText(reading, "strong", occurrence.value);
+      appendText(reading, "span", occurrence.limit);
+      const date = Number.isFinite(occurrence.occurredAt.getTime()) ? occurrence.occurredAt : null;
+      const timestamp = appendText(item, "time",
+        date ? occurrenceDate.format(date) : "Data não disponível");
+      if (date) timestamp.dateTime = date.toISOString();
       elements.occurrenceList.append(item);
-    });
+    }
   }
 
-  function getOutOfRangeReadings() {
-    const outOfRange = [];
-
-    if (telemetry.battery < parameters.batteryMinimum) {
-      outOfRange.push({
-        type: "battery",
-        title: "Nível de bateria baixo",
-        description: "A autonomia estimada entrou na faixa de atenção.",
-        source: "SmartTag",
-        value: `${Math.round(telemetry.battery)}%`,
-        limit: `mínimo de ${parameters.batteryMinimum}%`,
-      });
-    }
-
-    if (telemetry.signal < parameters.signalMinimum) {
-      outOfRange.push({
-        type: "signal",
-        title: "Sinal abaixo do recomendado",
-        description: "A comunicação da tag ficou instável.",
-        source: "SmartTag",
-        value: `${Math.round(telemetry.signal).toString().replace("-", "−")} dBm`,
-        limit: `mínimo de ${parameters.signalMinimum.toString().replace("-", "−")} dBm`,
-      });
-    }
-
-    if (telemetry.temperature < parameters.temperatureMinimum || telemetry.temperature > parameters.temperatureMaximum) {
-      const direction = telemetry.temperature < parameters.temperatureMinimum ? "abaixo" : "acima";
-      const threshold = direction === "abaixo" ? parameters.temperatureMinimum : parameters.temperatureMaximum;
-      outOfRange.push({
-        type: "temperature",
-        title: `Temperatura ${direction} do limite`,
-        description: "A carga permaneceu fora da faixa recomendada.",
-        source: "SmartTag",
-        value: `${number.format(telemetry.temperature)} °C`,
-        limit: `${direction === "abaixo" ? "mínimo" : "máximo"} de ${threshold} °C`,
-      });
-    }
-
-    if (telemetry.impact > parameters.impactMaximum) {
-      outOfRange.push({
-        type: "impact",
-        title: "Impacto acima do limite",
-        description: "O acelerômetro registrou uma aceleração acima da faixa permitida.",
-        source: "Acelerômetro",
-        evidence: `Aceleração resultante de ${number.format(telemetry.acceleration)} g`,
-        value: `${number.format(telemetry.impact)} g`,
-        limit: `máximo de ${parameters.impactMaximum} g`,
-      });
-    }
-
-    if (telemetry.orientation > parameters.orientationMaximum) {
-      outOfRange.push({
-        type: "orientation",
-        title: "Orientação incorreta",
-        description: "A inclinação da carga ultrapassou a posição permitida.",
-        source: "Giroscópio",
-        evidence: `Velocidade angular de ${number.format(telemetry.angularVelocity)} °/s`,
-        value: `${number.format(telemetry.orientation)}°`,
-        limit: `máximo de ${parameters.orientationMaximum}°`,
-      });
-    }
-
-    return outOfRange;
+  function stopListening() {
+    subscriptionVersion += 1;
+    if (unsubscribe) unsubscribe();
+    unsubscribe = null;
   }
 
-  function registerOccurrences() {
-    const readings = getOutOfRangeReadings();
-    const currentTypes = new Set(readings.map(({ type }) => type));
-    let hasNewOccurrence = false;
-
-    readings.forEach((reading) => {
-      if (activeOccurrences.has(reading.type)) return;
-
-      occurrences.unshift({
-        ...reading,
-        id: nextOccurrenceId,
-        occurredAt: new Date(),
-      });
-      if (occurrences.length > 20) occurrences.pop();
-      nextOccurrenceId += 1;
-      activeOccurrences.add(reading.type);
-      hasNewOccurrence = true;
-    });
-
-    Array.from(activeOccurrences).forEach((type) => {
-      if (!currentTypes.has(type)) activeOccurrences.delete(type);
-    });
-
-    if (hasNewOccurrence) renderOccurrences();
-  }
-
-  function renderTelemetry() {
-    const battery = Math.round(telemetry.battery);
-    const signal = Math.round(telemetry.signal);
-    const updatedAt = new Date();
-
-    elements.batteryValue.textContent = battery;
-    elements.batteryBar.style.width = `${battery}%`;
-    elements.batteryProgress.setAttribute("aria-valuenow", battery);
-    elements.batteryProgress.classList.toggle("warning", telemetry.battery < parameters.batteryMinimum);
-    elements.signalValue.textContent = String(signal).replace("-", "−");
-    elements.signalQuality.textContent = getSignalQuality(telemetry.signal);
-    elements.signalQuality.classList.toggle("warning", telemetry.signal < -67);
-    elements.temperatureValue.textContent = number.format(telemetry.temperature);
-    elements.temperatureQuality.textContent = getTemperatureQuality(telemetry.temperature);
-    elements.temperatureQuality.classList.toggle(
-      "warning",
-      telemetry.temperature < parameters.temperatureMinimum || telemetry.temperature > parameters.temperatureMaximum,
+  function listenEvents() {
+    stopListening();
+    resetDashboard("Carregando eventos…");
+    elements.dashboardStatus.textContent = "Sincronizando dados...";
+    setLoading(true);
+    const version = subscriptionVersion;
+    const eventsQuery = query(
+      ref(db, `devices/${DEVICE_ID}/events`),
+      orderByChild("received_at"),
+      limitToLast(MAX_EVENTS),
     );
-    elements.impactValue.textContent = number.format(telemetry.impact);
-    elements.impactQuality.textContent = telemetry.impact > parameters.impactMaximum ? "Impacto" : "Normal";
-    elements.impactQuality.classList.toggle("warning", telemetry.impact > parameters.impactMaximum);
-    elements.accelerationValue.textContent = number.format(telemetry.acceleration);
-    elements.orientationValue.textContent = number.format(telemetry.orientation);
-    elements.orientationQuality.textContent = telemetry.orientation > parameters.orientationMaximum ? "Incorreta" : "Correta";
-    elements.orientationQuality.classList.toggle("warning", telemetry.orientation > parameters.orientationMaximum);
-    elements.angularVelocityValue.textContent = number.format(telemetry.angularVelocity);
-    elements.messageValue.textContent = telemetry.messages;
-    elements.lastUpdate.textContent = time.format(updatedAt);
-    elements.lastUpdate.dateTime = updatedAt.toISOString();
-    registerOccurrences();
+    unsubscribe = onValue(eventsQuery, (snapshot) => {
+      if (version !== subscriptionVersion) return;
+      const events = [];
+      snapshot.forEach((child) => {
+        const data = child.val();
+        if (
+          !data ||
+          data.impact !== true ||
+          !Number.isFinite(data.acceleration_mps2) ||
+          !Number.isFinite(data.received_at) ||
+          !Number.isFinite(new Date(data.received_at).getTime())
+        ) {
+          return;
+        }
+        events.push({ id: child.key, data });
+      });
+      // Firebase entrega os registros na ordem crescente da consulta.
+      events.reverse();
+      occurrences = events.map((event) => convertEvent(event.id, event.data));
+      const latestEvent = events.length > 0 ? events[0].data : null;
+      renderOccurrences();
+      renderTelemetry(latestEvent);
+      elements.dashboardStatus.textContent = "Dados carregados";
+      setLoading(false);
+    }, (error) => {
+      if (version !== subscriptionVersion) return;
+      occurrences = [];
+      renderOccurrences();
+      renderTelemetry(null);
+      elements.dashboardStatus.textContent = "Erro ao consultar dados";
+      setLoading(false);
+      console.error("Erro ao consultar eventos:", error);
+    });
   }
 
-  function randomBetween(minimum, maximum) {
-    return minimum + Math.random() * (maximum - minimum);
-  }
-
-  function simulateInstrumentReadings(isManualRefresh = false) {
-    const hasImpact = Math.random() < (isManualRefresh ? 0.16 : 0.04);
-    const hasIncorrectOrientation = Math.random() < (isManualRefresh ? 0.1 : 0.02);
-
-    telemetry.impact = hasImpact ? randomBetween(3.2, 6.8) : randomBetween(0.1, 0.8);
-    telemetry.acceleration = hasImpact ? telemetry.impact * randomBetween(0.85, 1) : randomBetween(0.95, 1.05);
-    telemetry.orientation = hasIncorrectOrientation ? randomBetween(34, 75) : randomBetween(1.5, 12);
-    telemetry.angularVelocity = hasIncorrectOrientation ? randomBetween(18, 70) : randomBetween(0.2, 4);
-  }
-
-  function simulateReading() {
-    telemetry.battery = clamp(telemetry.battery - Math.random() * 0.04, 0, 100);
-    telemetry.signal = clamp(telemetry.signal + (Math.random() - 0.5) * 5, -95, -45);
-    telemetry.temperature = clamp(telemetry.temperature + (Math.random() - 0.5) * 0.3, 18, 32);
-    simulateInstrumentReadings();
-    telemetry.messages += 1;
-    renderTelemetry();
-  }
-
-  function refreshNow() {
-    // A variação maior deixa claro que o clique foi registrado na demonstração.
-    telemetry.signal = clamp(telemetry.signal + (Math.random() - 0.5) * 8, -95, -45);
-    telemetry.temperature = clamp(telemetry.temperature + (Math.random() - 0.5) * 0.8, 18, 32);
-    simulateInstrumentReadings(true);
-    telemetry.messages += 1;
-
-    elements.refreshButton.disabled = true;
-    elements.refreshButton.classList.add("is-updating");
-    elements.refreshLabel.textContent = "Leitura atualizada";
-    renderTelemetry();
-
-    window.setTimeout(() => {
-      elements.refreshButton.disabled = false;
-      elements.refreshButton.classList.remove("is-updating");
-      elements.refreshLabel.textContent = "Atualizar leitura";
-    }, 1000);
-  }
-
-  elements.refreshButton.addEventListener("click", refreshNow);
-  window.setInterval(simulateReading, 5000);
   renderOccurrences();
-  renderTelemetry();
+  renderTelemetry(null);
+  setLoading(true);
+  onAuthStateChanged(auth, (user) => {
+    stopListening();
+    if (!user) {
+      occurrences = [];
+      renderOccurrences();
+      renderTelemetry(null);
+      elements.dashboardStatus.textContent = "Usuário não autenticado";
+      setLoading(false);
+      window.location.replace("./testFirebase.html");
+      return;
+    }
+    console.log("Usuário autenticado:", user.email);
+    listenEvents();
+  }, (error) => {
+    stopListening();
+    resetDashboard("Não foi possível verificar a autenticação.");
+    elements.dashboardStatus.textContent = "Erro de autenticação";
+    setLoading(false);
+    console.error("Erro de autenticação:", error);
+  });
+  elements.refreshButton.addEventListener("click", () => {
+    if (auth.currentUser) {
+      listenEvents();
+    }
+  });
 }
