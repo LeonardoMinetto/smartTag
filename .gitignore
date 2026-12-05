@@ -1,0 +1,25 @@
+# Node.js
+node_modules/
+
+# Credenciais
+.env
+.env.*
+!.env.example
+serviceAccountKey.json
+firebase-admin-key.json
+secrets.h
+
+# ESP-IDF
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+
+# Cloudflare
+.wrangler/
+
+# Logs
+*.log
+
+# IDE
+.vscode/

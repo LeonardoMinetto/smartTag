@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Teste Firebase SmartTag</title>
+</head>
+<body>
+
+    <h1>Teste de conexão com o Firebase</h1>
+
+    <input type="email" id="email" placeholder="E-mail">
+
+    <input type="password" id="password" placeholder="Senha">
+
+    <button id="login">Entrar</button>
+
+    <button id="logout">Sair</button>
+    <a href="./index.html">Acessar dashboard</a>
+
+    <p id="status">Aguardando autenticação...</p>
+
+    <pre id="output"></pre>
+
+    <script type="module">
+
+        import { db, auth } from "./firebase.js";
+
+        import {
+            signInWithEmailAndPassword,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
+
+        import {
+            ref,
+            onValue,
+            query,
+            orderByChild,
+            limitToLast
+        } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-database.js";
+
+        const status = document.getElementById("status");
+        const output = document.getElementById("output");
+
+        let unsubscribe = null;
+
+        document.getElementById("login").addEventListener("click", async () => {
+            const email = document.getElementById("email").value;
+            const password = document.getElementById("password").value;
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+            } catch (error) {
+                status.textContent = "Erro: " + error.message;
+            }
+        });
+
+        document.getElementById("logout").addEventListener("click", async () => {
+            await signOut(auth);
+        });
+
+        onAuthStateChanged(auth, (user) => {
+
+            if (unsubscribe) {
+                unsubscribe();
+                unsubscribe = null;
+            }
+
+            if (!user) {
+                status.textContent = "Usuário não autenticado";
+                output.textContent = "";
+                return;
+            }
+
+            status.textContent = "Autenticado: " + user.email;
+
+            const eventsRef = query(
+                ref(db, "devices/ST-042/events"),
+                orderByChild("received_at"),
+                limitToLast(20)
+            );
+
+            unsubscribe = onValue(eventsRef, (snapshot) => {
+
+                const data = snapshot.val();
+
+                output.textContent = data
+                    ? JSON.stringify(data, null, 4)
+                    : "Nenhum evento encontrado";
+
+            }, (error) => {
+                status.textContent = "Erro: " + error.message;
+                output.textContent = "";
+            });
+        });
+
+    </script>
+
+</body>
+</html>
