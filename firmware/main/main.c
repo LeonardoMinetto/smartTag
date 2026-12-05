@@ -20,11 +20,9 @@
 #include "esp_netif.h"
 #include "esp_event.h"
 #include "esp_wifi.h"
-
 #include "mpu6050_impact.h"
 #include "gps_neo_m8n.h"
 #include "mqtt_telemetry.h"
-
 #define TAG "MAIN"
 
 // Wi-Fi
@@ -33,7 +31,9 @@
 
 // Broker MQTT público sem criptografia
 #define MQTT_BROKER_URI    "mqtt://192.168.3.71:1883"
-#define MQTT_TOPIC_IMPACT  "testtopic/dados"
+#define MQTT_DEVICE_ID     "ST-042"
+#define MQTT_TOPIC_IMPACT  "smarttag/" MQTT_DEVICE_ID "/events"
+#define MQTT_TOPIC_LOCATION "smarttag/" MQTT_DEVICE_ID "/location"
 #define MQTT_QUEUE_LENGTH  8
 #define GPS_MQTT_INTERVAL_MS (10U * 60U * 1000U)
 
@@ -48,7 +48,7 @@
 #define MPU_I2C_FREQ_HZ    400000
 #define MPU_I2C_ADDRESS    0x68
 #define MPU_SAMPLE_PERIOD_MS       5
-#define MPU_IMPACT_THRESHOLD_MPS2  35.0f
+#define MPU_IMPACT_THRESHOLD_MPS2  5.0f
 #define IMPACT_QUEUE_LENGTH        8
 
 // Configuração UART/GPS
@@ -190,7 +190,7 @@ void app_main(void)
         .h_event_queue = s_h_impact_queue,
         .u32_sample_period_ms = MPU_SAMPLE_PERIOD_MS,
         .f32_impact_accel_threshold_mps2 = MPU_IMPACT_THRESHOLD_MPS2,
-        .u8_accel_range = 3,
+        .u8_accel_range = 0, // +/-2 g: maior resolucao para o limiar de teste de 5 m/s2.
         .u8_gyro_range = 0
     };
     s32_err = MPU6050_ImpactInit(MPU_I2C_PORT, MPU_I2C_ADDRESS, &st_mpu_config);
@@ -201,7 +201,8 @@ void app_main(void)
 
     Mqtt_TelemetryConfig_t st_mqtt_config = {
         .p_c_broker_uri = MQTT_BROKER_URI,
-        .p_c_topic = MQTT_TOPIC_IMPACT,
+        .p_c_topic_impact = MQTT_TOPIC_IMPACT,
+        .p_c_topic_location = MQTT_TOPIC_LOCATION,
         .sz_queue_length = MQTT_QUEUE_LENGTH
     };
     s32_err = MQTT_TelemetryInit(&st_mqtt_config);

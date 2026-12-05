@@ -32,7 +32,8 @@ static QueueHandle_t s_h_published_queue = NULL;
 static esp_mqtt_client_handle_t s_h_mqtt_client = NULL;
 static nvs_handle_t s_h_nvs;
 static Mqtt_PendingImpactStore_t s_st_pending_store;
-static char s_ac_topic[128];
+static char s_ac_impact_topic[128];
+static char s_ac_location_topic[128];
 static volatile bool s_b_connected = false;
 static bool s_b_initialized = false;
 static bool s_b_impact_inflight;
@@ -259,7 +260,7 @@ static void prv_MQTT_ProcessPendingImpact(void)
 
     const char *p_c_payload =
         s_st_pending_store.aac_payloads[s_st_pending_store.u16_head];
-    int s32_msg_id = esp_mqtt_client_publish(s_h_mqtt_client, s_ac_topic,
+    int s32_msg_id = esp_mqtt_client_publish(s_h_mqtt_client, s_ac_impact_topic,
                                              p_c_payload, 0, 2, 0);
     if (s32_msg_id >= 0) {
         s_s32_impact_msg_id = s32_msg_id;
@@ -287,16 +288,20 @@ esp_err_t MQTT_TelemetryInit(const Mqtt_TelemetryConfig_t *p_st_config)
 {
     if (s_b_initialized) return ESP_ERR_INVALID_STATE;
     if (p_st_config == NULL || p_st_config->p_c_broker_uri == NULL ||
-        p_st_config->p_c_topic == NULL || p_st_config->sz_queue_length == 0) {
+        p_st_config->p_c_topic_impact == NULL ||
+        p_st_config->p_c_topic_location == NULL || p_st_config->sz_queue_length == 0) {
         return ESP_ERR_INVALID_ARG;
     }
 
-    size_t sz_topic_len = strlen(p_st_config->p_c_topic);
-    if (sz_topic_len == 0 || sz_topic_len >= sizeof(s_ac_topic)) {
+    size_t sz_impact_topic_len = strlen(p_st_config->p_c_topic_impact);
+    size_t sz_location_topic_len = strlen(p_st_config->p_c_topic_location);
+    if (sz_impact_topic_len == 0 || sz_impact_topic_len >= sizeof(s_ac_impact_topic) ||
+        sz_location_topic_len == 0 || sz_location_topic_len >= sizeof(s_ac_location_topic)) {
         return ESP_ERR_INVALID_ARG;
     }
 
-    memcpy(s_ac_topic, p_st_config->p_c_topic, sz_topic_len + 1);
+    memcpy(s_ac_impact_topic, p_st_config->p_c_topic_impact, sz_impact_topic_len + 1);
+    memcpy(s_ac_location_topic, p_st_config->p_c_topic_location, sz_location_topic_len + 1);
 
     esp_err_t s32_err = nvs_open(MQTT_PENDING_STORE_NAMESPACE, NVS_READWRITE, &s_h_nvs);
     if (s32_err != ESP_OK) return s32_err;
@@ -346,6 +351,8 @@ esp_err_t MQTT_TelemetryInit(const Mqtt_TelemetryConfig_t *p_st_config)
     }
 
     s_b_initialized = true;
+    ESP_LOGI(TAG, "Topico de impactos: %s", s_ac_impact_topic);
+    ESP_LOGI(TAG, "Topico de localizacao: %s", s_ac_location_topic);
     return ESP_OK;
 }
 
@@ -369,7 +376,7 @@ void MQTT_TelemetryTask(void *p_v_parameters)
                              esp_err_to_name(s32_err));
                     if (s_b_connected && s_h_mqtt_client != NULL) {
                         int s32_msg_id = esp_mqtt_client_publish(
-                            s_h_mqtt_client, s_ac_topic, ac_json, 0, 2, 0);
+                            s_h_mqtt_client, s_ac_impact_topic, ac_json, 0, 2, 0);
                         if (s32_msg_id >= 0) {
                             ESP_LOGW(TAG, "Impacto enviado sem persistencia NVS (msg_id=%d)",
                                      s32_msg_id);
@@ -384,7 +391,7 @@ void MQTT_TelemetryTask(void *p_v_parameters)
             } else {
                 if (s_b_connected && s_h_mqtt_client != NULL) {
                     int s32_msg_id = esp_mqtt_client_publish(
-                        s_h_mqtt_client, s_ac_topic, ac_json, 0, 2, 0);
+                        s_h_mqtt_client, s_ac_location_topic, ac_json, 0, 2, 0);
                     if (s32_msg_id >= 0) {
                         ESP_LOGI(TAG, "GPS publicado (msg_id=%d): %s", s32_msg_id, ac_json);
                     } else {
