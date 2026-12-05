@@ -35,6 +35,7 @@
 #define MQTT_BROKER_URI    "mqtt://broker.emqx.io:1883"
 #define MQTT_TOPIC_IMPACT  "testtopic/dados"
 #define MQTT_QUEUE_LENGTH  8
+#define GPS_MQTT_INTERVAL_MS (10U * 60U * 1000U)
 
 // Pinos
 #define PINO_ALERTA GPIO_NUM_25
@@ -107,6 +108,28 @@ static void prv_MAIN_GpsReaderTask(void *p_v_parameters)
             ESP_LOGW(TAG, "Falha ao ler GPS: %s", esp_err_to_name(s32_err));
         }
         vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+static void prv_MAIN_GpsTelemetryTask(void *p_v_parameters)
+{
+    (void)p_v_parameters;
+    const TickType_t x_interval = pdMS_TO_TICKS(GPS_MQTT_INTERVAL_MS);
+    TickType_t x_last_wake_time = xTaskGetTickCount();
+
+    for (;;) {
+        vTaskDelayUntil(&x_last_wake_time, x_interval);
+
+        Mqtt_TelemetryData_t st_telemetry_data = {
+            .e_type = MQTT_TELEMETRY_TYPE_GPS,
+            .st_gps = {0},
+            .b_gps_available = false
+        };
+        st_telemetry_data.b_gps_available = GPS_GetData(&st_telemetry_data.st_gps);
+
+        if (!MQTT_TelemetrySend(&st_telemetry_data, 0)) {
+            ESP_LOGE(TAG, "Fila MQTT cheia; envio periodico do GPS descartado");
+        }
     }
 }
 
@@ -185,9 +208,16 @@ void app_main(void)
     if (s32_err != ESP_OK) return;
 
     /* --- Criação das Tasks --- */
+    if (xTaskCreate(MQTT_TelemetryTask, "mqtt", 4096, NULL, 6, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "Falha ao criar task MQTT");
+        return;
+    }
     xTaskCreate(MPU6050_ImpactTask, "mpu6050", 4096, NULL, configMAX_PRIORITIES - 3, NULL);
     xTaskCreate(prv_MAIN_GpsReaderTask, "gps", 3072, NULL, 5, NULL);
-    xTaskCreate(MQTT_TelemetryTask, "mqtt", 4096, NULL, 6, NULL);
+    if (xTaskCreate(prv_MAIN_GpsTelemetryTask, "gps_mqtt", 3072, NULL, 5, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "Falha ao criar task de envio periodico do GPS");
+        return;
+    }
 
     ESP_LOGI(TAG, "Sistema rodando...");
 
@@ -201,12 +231,15 @@ void app_main(void)
 			 s_st_last_impact.f32_temperature_c);
 
             Mqtt_TelemetryData_t st_telemetry_data = {
+                .e_type = MQTT_TELEMETRY_TYPE_IMPACT,
                 .st_impact = s_st_last_impact,
                 .st_gps = s_st_gps_data_at_impact,
                 .b_gps_available = s_b_gps_data_available_at_impact
             };
 
-            MQTT_TelemetrySend(&st_telemetry_data, 0);
+            if (!MQTT_TelemetrySend(&st_telemetry_data, portMAX_DELAY)) {
+                ESP_LOGE(TAG, "Falha ao enfileirar impacto para persistencia MQTT");
+            }
 
             for (int i = 0; i < 10; i++) {
                 gpio_set_level(PINO_LED, 1);
