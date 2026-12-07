@@ -288,10 +288,12 @@ esp_err_t MQTT_TelemetryInit(const Mqtt_TelemetryConfig_t *p_st_config)
 {
     if (s_b_initialized) return ESP_ERR_INVALID_STATE;
     if (p_st_config == NULL || p_st_config->p_c_broker_uri == NULL ||
+        p_st_config->p_c_client_id == NULL ||
         p_st_config->p_c_topic_impact == NULL ||
         p_st_config->p_c_topic_location == NULL || p_st_config->sz_queue_length == 0) {
         return ESP_ERR_INVALID_ARG;
     }
+    if (p_st_config->p_c_client_id[0] == '\0') return ESP_ERR_INVALID_ARG;
 
     size_t sz_impact_topic_len = strlen(p_st_config->p_c_topic_impact);
     size_t sz_location_topic_len = strlen(p_st_config->p_c_topic_location);
@@ -324,6 +326,7 @@ esp_err_t MQTT_TelemetryInit(const Mqtt_TelemetryConfig_t *p_st_config)
     // Configuração MQTT padrão, sem TLS/criptografia
     esp_mqtt_client_config_t st_mqtt_cfg = {
         .broker.address.uri = p_st_config->p_c_broker_uri,
+        .credentials.client_id = p_st_config->p_c_client_id,
     };
 
     s_h_mqtt_client = esp_mqtt_client_init(&st_mqtt_cfg);
