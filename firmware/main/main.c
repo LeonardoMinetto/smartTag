@@ -8,6 +8,7 @@
 
 #include <stdio.h>
 #include <stdbool.h>
+#include <string.h>
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -20,17 +21,19 @@
 #include "esp_netif.h"
 #include "esp_event.h"
 #include "esp_wifi.h"
+#include "esp_eap_client.h"
 #include "mpu6050_impact.h"
 #include "gps_neo_m8n.h"
 #include "mqtt_telemetry.h"
 #define TAG "MAIN"
 
-// Wi-Fi
-#define WIFI_SSID          "minetto"
-#define WIFI_PASS          "naotemsenha"
+// Wi-Fi (UTFPR-ALUNO - WPA2-Enterprise)
+#define WIFI_SSID          "UTFPR-ALUNO"
+#define WIFI_EAP_USERNAME  "a2079038"
+#define WIFI_EAP_PASSWORD  "lzxhok34"
 
 // Broker MQTT público sem criptografia
-#define MQTT_BROKER_URI    "mqtt://192.168.3.71:1883"
+#define MQTT_BROKER_URI    "mqtt://172.30.10.40:1883"
 #define MQTT_DEVICE_ID     "ST-042"
 #define MQTT_TOPIC_IMPACT  "smarttag/" MQTT_DEVICE_ID "/events"
 #define MQTT_TOPIC_LOCATION "smarttag/" MQTT_DEVICE_ID "/location"
@@ -165,12 +168,15 @@ void app_main(void)
     wifi_config_t st_wifi_cfg = {
         .sta = {
             .ssid = WIFI_SSID,
-            .password = WIFI_PASS,
         },
     };
 
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &st_wifi_cfg));
+    ESP_ERROR_CHECK(esp_eap_client_set_identity((const uint8_t *)WIFI_EAP_USERNAME, strlen(WIFI_EAP_USERNAME)));
+    ESP_ERROR_CHECK(esp_eap_client_set_username((const uint8_t *)WIFI_EAP_USERNAME, strlen(WIFI_EAP_USERNAME)));
+    ESP_ERROR_CHECK(esp_eap_client_set_password((const uint8_t *)WIFI_EAP_PASSWORD, strlen(WIFI_EAP_PASSWORD)));
+    ESP_ERROR_CHECK(esp_wifi_sta_enterprise_enable());
     ESP_ERROR_CHECK(esp_wifi_start());
 
     ESP_LOGI(TAG, "Conectando ao Wi-Fi...");
