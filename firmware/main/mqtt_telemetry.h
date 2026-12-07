@@ -29,6 +29,7 @@ typedef struct {
 // Estrutura de configuração do módulo MQTT
 typedef struct {
     const char *p_c_broker_uri;
+    const char *p_c_client_id;
     const char *p_c_topic_impact;
     const char *p_c_topic_location;
     size_t sz_queue_length;
