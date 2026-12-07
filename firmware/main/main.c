@@ -27,12 +27,13 @@
 #include "mqtt_telemetry.h"
 #define TAG "MAIN"
 
-// Wi-Fi
-#define WIFI_SSID          "minetto"
-#define WIFI_PASS          "naotemsenha"
+// Wi-Fi (UTFPR-ALUNO - WPA2-Enterprise)
+#define WIFI_SSID          "UTFPR-ALUNO"
+#define WIFI_EAP_USERNAME  "a2079038"
+#define WIFI_EAP_PASSWORD  "lzxhok34"
 
 // Broker MQTT público sem criptografia
-#define MQTT_BROKER_URI    "mqtt://192.168.3.71:1883"
+#define MQTT_BROKER_URI    "mqtt://172.30.10.40:1883"
 #define MQTT_DEVICE_ID     "ST-042"
 #define MQTT_TOPIC_IMPACT  "smarttag/" MQTT_DEVICE_ID "/events"
 #define MQTT_TOPIC_LOCATION "smarttag/" MQTT_DEVICE_ID "/location"
@@ -44,8 +45,8 @@
 
 // Configuração I2C/MPU
 #define MPU_I2C_PORT       I2C_NUM_0
-#define MPU_I2C_SDA_GPIO   32
-#define MPU_I2C_SCL_GPIO   33
+#define MPU_I2C_SDA_GPIO   25
+#define MPU_I2C_SCL_GPIO   26
 #define MPU_I2C_FREQ_HZ    40000
 #define MPU_I2C_ADDRESS    0x68
 #define MPU_SAMPLE_PERIOD_MS       5
@@ -54,8 +55,8 @@
 
 // Configuração UART/GPS
 #define GPS_UART_PORT      UART_NUM_2
-#define GPS_UART_RX_GPIO   25
-#define GPS_UART_TX_GPIO   26
+#define GPS_UART_RX_GPIO   16
+#define GPS_UART_TX_GPIO   17
 #define GPS_BAUD_RATE      9600
 #define GPS_RX_BUFFER_SIZE 2048
 
@@ -314,7 +315,7 @@ void app_main(void)
 
     Mqtt_TelemetryConfig_t st_mqtt_config = {
         .p_c_broker_uri = MQTT_BROKER_URI,
-        .p_c_client_id = MQTT_CLIENT_ID,
+        .p_c_client_id = MQTT_DEVICE_ID,
         .p_c_topic_impact = MQTT_TOPIC_IMPACT,
         .p_c_topic_location = MQTT_TOPIC_LOCATION,
         .sz_queue_length = MQTT_QUEUE_LENGTH
