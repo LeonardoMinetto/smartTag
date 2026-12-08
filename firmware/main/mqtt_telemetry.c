@@ -1,4 +1,5 @@
 #include "mqtt_telemetry.h"
+#include "remote_config.h"
 #include <stdio.h>
 #include <string.h>
 #include "esp_log.h"
@@ -18,6 +19,11 @@
 #define MQTT_PENDING_STORE_VERSION 1U
 #define MQTT_PENDING_STORE_NAMESPACE "mqtt_impacts"
 #define MQTT_PENDING_STORE_KEY "pending"
+#define MQTT_CONFIG_BUFFER_MAX 256
+
+typedef struct {
+    char ac_payload[MQTT_CONFIG_BUFFER_MAX];
+} Mqtt_ConfigMessage_t;
 
 typedef struct {
     uint32_t u32_magic;
@@ -28,6 +34,16 @@ typedef struct {
 } Mqtt_PendingImpactStore_t;
 
 static QueueHandle_t s_h_telemetry_queue = NULL;
+static QueueHandle_t s_h_config_queue = NULL;
+
+static StaticQueue_t s_st_config_queue_control;
+
+static uint8_t s_au8_config_queue_storage[
+    sizeof(Mqtt_ConfigMessage_t)
+];
+
+static char s_ac_config_topic[128];
+static char s_ac_config_ack_topic[128];
 static QueueHandle_t s_h_published_queue = NULL;
 static esp_mqtt_client_handle_t s_h_mqtt_client = NULL;
 static nvs_handle_t s_h_nvs;
@@ -121,6 +137,59 @@ static esp_err_t prv_MQTT_RemovePendingImpact(void)
     return s32_err;
 }
 
+
+static void prv_MQTT_ReceiveConfig(
+    esp_mqtt_event_handle_t p_st_event)
+{
+    if (p_st_event == NULL ||
+        s_h_config_queue == NULL) {
+
+        return;
+    }
+
+    // Aceita somente mensagens completas e pequenas
+    if (p_st_event->current_data_offset != 0 ||
+        p_st_event->data_len !=
+            p_st_event->total_data_len ||
+        p_st_event->data_len <= 0 ||
+        p_st_event->data_len >= MQTT_CONFIG_BUFFER_MAX ||
+        p_st_event->topic == NULL ||
+        p_st_event->data == NULL) {
+
+        return;
+    }
+
+    // Verifica se a mensagem pertence ao tópico correto
+    if (p_st_event->topic_len !=
+            (int)strlen(s_ac_config_topic) ||
+
+        strncmp(
+            p_st_event->topic,
+            s_ac_config_topic,
+            p_st_event->topic_len
+        ) != 0) {
+
+        return;
+    }
+
+    Mqtt_ConfigMessage_t st_message = {0};
+
+    memcpy(
+        st_message.ac_payload,
+        p_st_event->data,
+        p_st_event->data_len
+    );
+
+    st_message.ac_payload[p_st_event->data_len] = '\0';
+
+    // Mantém a configuração mais recente na fila
+    xQueueOverwrite(
+        s_h_config_queue,
+        &st_message
+    );
+}
+
+
 static void prv_MQTT_EventHandler(void *p_v_handler_args, esp_event_base_t e_base,
                                   int32_t s32_event_id, void *p_v_event_data)
 {
@@ -128,10 +197,32 @@ static void prv_MQTT_EventHandler(void *p_v_handler_args, esp_event_base_t e_bas
     (void)e_base;
 
     switch ((esp_mqtt_event_id_t)s32_event_id) {
-        case MQTT_EVENT_CONNECTED:
+        case MQTT_EVENT_CONNECTED: {
+
             s_b_connected = true;
+
             ESP_LOGI(TAG, "Conectado ao broker MQTT");
+
+            int s32_msg_id = esp_mqtt_client_subscribe(
+                s_h_mqtt_client,
+                s_ac_config_topic,
+                1
+            );
+
+            if (s32_msg_id >= 0) {
+
+                ESP_LOGI(TAG,
+                        "Inscricao solicitada: %s",
+                        s_ac_config_topic);
+
+            } else {
+
+                ESP_LOGE(TAG,
+                        "Falha na inscricao de configuracao");
+            }
+
             break;
+        }
         case MQTT_EVENT_DISCONNECTED:
             s_b_connected = false;
             ESP_LOGW(TAG, "Desconectado do broker MQTT");
@@ -145,6 +236,13 @@ static void prv_MQTT_EventHandler(void *p_v_handler_args, esp_event_base_t e_bas
             }
             break;
         }
+
+        case MQTT_EVENT_DATA:
+            prv_MQTT_ReceiveConfig(
+                (esp_mqtt_event_handle_t)p_v_event_data
+            );
+
+            break;
         default:
             break;
     }
@@ -192,6 +290,7 @@ static bool prv_MQTT_FormatJson(const Mqtt_TelemetryData_t *p_st_data,
         "\"impact\":true,"
         "\"timestamp_us\":%lld,"
         "\"acceleration_mps2\":%.2f,"
+        "\"threshold_mps2\":%.2f,"
         "\"velocity_mps\":%.2f,"
 		"\"temperature_c\":%.2f,"
         "\"gps_available\":%s,"
@@ -205,6 +304,7 @@ static bool prv_MQTT_FormatJson(const Mqtt_TelemetryData_t *p_st_data,
         "}",
         (long long)p_st_data->st_impact.s64_timestamp_us,
         p_st_data->st_impact.f32_acceleration_mps2,
+        p_st_data->st_impact.f64_threshold_mps2,
         p_st_data->st_impact.f32_velocity_mps,
 		p_st_data->st_impact.f32_temperature_c,
         p_st_data->b_gps_available ? "true" : "false",
@@ -305,6 +405,41 @@ esp_err_t MQTT_TelemetryInit(const Mqtt_TelemetryConfig_t *p_st_config)
     memcpy(s_ac_impact_topic, p_st_config->p_c_topic_impact, sz_impact_topic_len + 1);
     memcpy(s_ac_location_topic, p_st_config->p_c_topic_location, sz_location_topic_len + 1);
 
+    int s32_topic_length = snprintf(
+        s_ac_config_topic,
+        sizeof(s_ac_config_topic),
+        "smarttag/%s/config",
+        p_st_config->p_c_client_id
+    );
+
+    int s32_ack_length = snprintf(
+        s_ac_config_ack_topic,
+        sizeof(s_ac_config_ack_topic),
+        "smarttag/%s/config/ack",
+        p_st_config->p_c_client_id
+    );
+
+    if (s32_topic_length <= 0 ||
+        (size_t)s32_topic_length >= sizeof(s_ac_config_topic) ||
+        s32_ack_length <= 0 ||
+        (size_t)s32_ack_length >= sizeof(s_ac_config_ack_topic)) {
+
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    // Cria a fila estática antes de iniciar o cliente MQTT
+    s_h_config_queue = xQueueCreateStatic(
+        1,
+        sizeof(Mqtt_ConfigMessage_t),
+        s_au8_config_queue_storage,
+        &s_st_config_queue_control
+    );
+
+    if (s_h_config_queue == NULL) {
+
+        return ESP_ERR_NO_MEM;
+    }
+
     esp_err_t s32_err = nvs_open(MQTT_PENDING_STORE_NAMESPACE, NVS_READWRITE, &s_h_nvs);
     if (s32_err != ESP_OK) return s32_err;
 
@@ -359,6 +494,59 @@ esp_err_t MQTT_TelemetryInit(const Mqtt_TelemetryConfig_t *p_st_config)
     return ESP_OK;
 }
 
+
+static void prv_MQTT_ProcessRemoteConfig(void)
+{
+    Mqtt_ConfigMessage_t st_message;
+
+    char ac_ack[MQTT_CONFIG_BUFFER_MAX];
+
+    if (xQueueReceive(
+            s_h_config_queue,
+            &st_message,
+            0
+        ) != pdTRUE) {
+
+        return;
+    }
+
+    bool b_applied = RemoteConfig_Process(
+        st_message.ac_payload,
+        ac_ack,
+        sizeof(ac_ack)
+    );
+
+    if (!b_applied) {
+
+        ESP_LOGW(TAG, "Configuracao nao aplicada");
+
+        return;
+    }
+
+    int s32_msg_id = esp_mqtt_client_enqueue(
+        s_h_mqtt_client,
+        s_ac_config_ack_topic,
+        ac_ack,
+        0,
+        1,
+        0,
+        true
+    );
+
+    if (s32_msg_id >= 0) {
+
+        ESP_LOGI(TAG,
+                 "Confirmacao enfileirada: %s",
+                 ac_ack);
+
+    } else {
+
+        ESP_LOGE(TAG,
+                 "Falha ao enfileirar confirmacao");
+    }
+}
+
+
 void MQTT_TelemetryTask(void *p_v_parameters)
 {
     (void)p_v_parameters;
@@ -366,6 +554,7 @@ void MQTT_TelemetryTask(void *p_v_parameters)
     char ac_json[MQTT_JSON_BUFFER_MAX];
 
     for (;;) {
+        prv_MQTT_ProcessRemoteConfig();
         if (xQueueReceive(s_h_telemetry_queue, &st_data, pdMS_TO_TICKS(1000)) == pdTRUE) {
             if (!prv_MQTT_FormatJson(&st_data, ac_json, sizeof(ac_json))) {
                 ESP_LOGE(TAG, "Falha ao formatar pacote JSON");

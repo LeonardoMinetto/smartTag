@@ -25,6 +25,7 @@
 #include "mpu6050_impact.h"
 #include "gps_neo_m8n.h"
 #include "mqtt_telemetry.h"
+#include "remote_config.h"
 #define TAG "MAIN"
 
 // Wi-Fi (UTFPR-ALUNO - WPA2-Enterprise)
@@ -50,7 +51,7 @@
 #define MPU_I2C_FREQ_HZ    40000
 #define MPU_I2C_ADDRESS    0x68
 #define MPU_SAMPLE_PERIOD_MS       5
-#define MPU_IMPACT_THRESHOLD_MPS2  5.0f
+#define MPU_IMPACT_THRESHOLD_MPS2 35.0
 #define IMPACT_QUEUE_LENGTH        8
 
 // Configuração UART/GPS
@@ -255,6 +256,10 @@ void app_main(void)
         s32_err = nvs_flash_init();
     }
     ESP_ERROR_CHECK(s32_err);
+    double f64_saved_threshold =
+    RemoteConfig_Load(
+        MPU_IMPACT_THRESHOLD_MPS2
+    );
 
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
@@ -301,8 +306,8 @@ void app_main(void)
     Mpu6050_ImpactConfig_t st_mpu_config = {
         .h_event_queue = s_h_impact_queue,
         .u32_sample_period_ms = MPU_SAMPLE_PERIOD_MS,
-        .f32_impact_accel_threshold_mps2 = MPU_IMPACT_THRESHOLD_MPS2,
-        .u8_accel_range = 0, // +/-2 g: maior resolucao para o limiar de teste de 5 m/s2.
+        .f64_impact_accel_threshold_mps2 = f64_saved_threshold,
+        .u8_accel_range = 3, // Escala de +/-16 g
         .u8_gyro_range = 0
     };
     bool b_mpu_ready = prv_MAIN_InitMpuWithFallback(&st_mpu_config);
@@ -327,13 +332,27 @@ void app_main(void)
     }
 
     /* --- Criação das Tasks --- */
+
+    if (b_mpu_ready) {
+
+        if (xTaskCreate(MPU6050_ImpactTask, "mpu6050", 4096, NULL, configMAX_PRIORITIES - 3, NULL) != pdPASS) {
+            ESP_LOGE(TAG,
+                    "Falha ao criar task MPU6050");
+
+            b_mpu_ready = false;
+        }
+    }
+
+    // Informa se o detector está disponível
+    RemoteConfig_SetReady(b_mpu_ready);
+
     if (xTaskCreate(MQTT_TelemetryTask, "mqtt", 4096, NULL, 6, NULL) != pdPASS) {
-        ESP_LOGE(TAG, "Falha ao criar task MQTT");
+        ESP_LOGE(TAG,
+                "Falha ao criar task MQTT");
+
         return;
     }
-    if (b_mpu_ready) {
-        xTaskCreate(MPU6050_ImpactTask, "mpu6050", 4096, NULL, configMAX_PRIORITIES - 3, NULL);
-    }
+
     xTaskCreate(prv_MAIN_GpsReaderTask, "gps", 3072, NULL, 5, NULL);
     if (xTaskCreate(prv_MAIN_GpsTelemetryTask, "gps_mqtt", 3072, NULL, 5, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Falha ao criar task de envio periodico do GPS");
