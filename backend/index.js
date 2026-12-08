@@ -1,29 +1,66 @@
 const mqtt = require("mqtt");
 const db = require("./firebase");
 
+const {
+    startRemoteConfig,
+    stopRemoteConfig,
+    saveConfigAck
+} = require("./remoteConfig");
+
 const BROKER_URL = process.env.MQTT_BROKER_URL;
 const MQTT_TOPICS = [
     "smarttag/+/events",
-    "smarttag/+/location"
+    "smarttag/+/location",
+    "smarttag/ST-042/config/ack"
 ];
 
 const client = mqtt.connect(BROKER_URL);
 
 client.on("connect", () => {
+
     console.log("Conectado ao broker MQTT");
 
-    client.subscribe(MQTT_TOPICS, { qos: 1 }, (error) => {
-        if (error) {
-            console.error("Erro na inscrição:", error.message);
-        } else {
-            console.log("Inscrito nos tópicos:", MQTT_TOPICS);
+    client.subscribe(
+        MQTT_TOPICS,
+        { qos: 1 },
+        (error, granted) => {
+
+            if (
+                error ||
+                !granted ||
+                granted.some(topic => topic.qos === 128)
+            ) {
+
+                console.error(
+                    "Erro na inscrição MQTT",
+                    error?.message || "Inscrição recusada"
+                );
+
+                return;
+            }
+
+            console.log(
+                "Inscrito nos tópicos:",
+                MQTT_TOPICS
+            );
+
+            startRemoteConfig(client);
         }
-    });
+    );
+});
+
+client.on("close", () => {
+
+    stopRemoteConfig();
+
+    console.log("Conexão MQTT encerrada");
 });
 
 client.on("message", async (topic, message) => {
     try {
-        const [prefix, deviceId, messageType] = topic.split("/");
+        const [prefix, deviceId, ...topicParts] = topic.split("/");
+
+        const messageType = topicParts.join("/");
 
         const data = JSON.parse(message.toString());
 
@@ -72,6 +109,36 @@ client.on("message", async (topic, message) => {
 
                 break;
 
+            case "config/ack": {
+
+                const confirmed = await saveConfigAck(
+                    deviceId,
+                    data
+                );
+
+                if (confirmed) {
+
+                    console.log(
+                        "Configuração confirmada pela tag:",
+                        deviceId
+                    );
+
+                    console.log(
+                        "Limite aplicado:",
+                        data.impact_threshold_mps2,
+                        "m/s²"
+                    );
+
+                } else {
+
+                    console.warn(
+                        "Confirmação inválida ou desatualizada"
+                    );
+                }
+
+                break;
+            }
+                
             default:
 
                 console.warn("Tipo de mensagem desconhecido");
