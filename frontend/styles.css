@@ -939,6 +939,36 @@ svg {
     font-size: 13px;
 }
 
+/* Perfis de mercadorias */
+
+.config-field select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    color: #f3f8fc;
+    background: #07111f;
+    border: 1px solid #20384d;
+    border-radius: 8px;
+    color-scheme: dark;
+    font: inherit;
+    cursor: pointer;
+}
+
+.config-field select:focus {
+    outline: none;
+    border-color: #2ed3c6;
+}
+
+.config-field select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#profileDescription {
+    color: #8fa5b9;
+    font-size: 13px;
+}
+
 @media (max-width: 600px) {
 
     .config-summary {
