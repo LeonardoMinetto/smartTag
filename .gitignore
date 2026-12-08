@@ -10,6 +10,7 @@ firebase-admin-key.json
 secrets.h
 
 # ESP-IDF
+firmware/CMakeUserPresets.json
 firmware/build/
 firmware/managed_components/
 firmware/sdkconfig
