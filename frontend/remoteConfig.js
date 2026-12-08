@@ -1,4 +1,7 @@
 import { db, auth } from "./firebase.js";
+import {
+    CARGO_PROFILES
+} from "./cargoProfiles.js";
 
 import {
     ref,
@@ -33,6 +36,11 @@ let sessionVersion = 0;
 const configElements = {
 
     form: document.querySelector("#remoteConfigForm"),
+
+    profile: document.querySelector("#cargoProfile"),
+
+    profileDescription:
+        document.querySelector("#profileDescription"),
 
     input: document.querySelector("#impactThreshold"),
 
@@ -85,6 +93,44 @@ function updateConversion() {
 
     configElements.conversion.textContent =
         `Equivalente em g: ${valueG.toFixed(2)} g`;
+}
+
+
+function applyCargoProfile() {
+
+    const selectedProfile =
+        configElements.profile.value;
+
+    const profile =
+        CARGO_PROFILES[selectedProfile];
+
+    if (!profile) {
+        return;
+    }
+
+    configElements.profileDescription.textContent =
+        profile.description;
+
+    if (selectedProfile !== "custom") {
+
+        configElements.input.value =
+            profile.impact_threshold_mps2;
+    }
+
+    updateConversion();
+
+    configElements.feedback.textContent =
+        "Clique em Salvar configuração para enviar o limite.";
+}
+
+function handleManualThreshold() {
+
+    configElements.profile.value = "custom";
+
+    configElements.profileDescription.textContent =
+        CARGO_PROFILES.custom.description;
+
+    updateConversion();
 }
 
 function setConfigStatus(message, type = "") {
@@ -208,6 +254,8 @@ function listenConfig() {
 
             configElements.saveButton.disabled = saving;
 
+            configElements.profile.disabled = false;
+
             renderConfig(currentConfig);
 
             updateConversion();
@@ -324,6 +372,13 @@ function clearConfig() {
 
     configElements.input.value = "";
 
+    configElements.profile.value = "custom";
+
+    configElements.profile.disabled = true;
+
+    configElements.profileDescription.textContent =
+        CARGO_PROFILES.custom.description;
+
     configElements.saveButton.disabled = true;
 
     updateConversion();
@@ -359,9 +414,14 @@ onAuthStateChanged(auth, (user) => {
     listenConfig();
 });
 
+configElements.profile.addEventListener(
+    "change",
+    applyCargoProfile
+);
+
 configElements.input.addEventListener(
     "input",
-    updateConversion
+    handleManualThreshold
 );
 
 configElements.form.addEventListener(
