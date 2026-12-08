@@ -797,6 +797,165 @@ svg {
     font-size: 13px;
 }
 
+
+/* Configuração remota */
+
+.remote-config-section {
+    margin: 24px 0;
+    padding: 24px;
+    background: #0d1d2e;
+    border: 1px solid #20384d;
+    border-radius: 16px;
+}
+
+.remote-config-header {
+    margin-bottom: 20px;
+}
+
+.remote-config-header h2 {
+    margin: 0 0 8px;
+    color: #f3f8fc;
+}
+
+.remote-config-header p {
+    color: #8fa5b9;
+    font-size: 14px;
+}
+
+.config-summary {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.config-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 20px;
+    background: #07111f;
+    border: 1px solid #20384d;
+    border-radius: 12px;
+}
+
+.config-card span {
+    color: #8fa5b9;
+    font-size: 14px;
+}
+
+.config-card strong {
+    color: #f3f8fc;
+    font-size: 24px;
+}
+
+#desiredThreshold {
+    color: #2ed3c6;
+}
+
+#remoteConfigForm {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.config-field {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 180px;
+    gap: 8px;
+}
+
+.config-field label,
+.config-field small {
+    color: #8fa5b9;
+    font-size: 13px;
+}
+
+.config-field input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    color: #f3f8fc;
+    background: #07111f;
+    border: 1px solid #20384d;
+    border-radius: 8px;
+    font: inherit;
+}
+
+#saveConfigButton {
+    padding: 12px 20px;
+    color: #07111f;
+    background: #2ed3c6;
+    border: none;
+    border-radius: 8px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#saveConfigButton:hover:not(:disabled) {
+    background: #23b7ac;
+}
+
+#saveConfigButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.config-status {
+    margin-top: 20px;
+    padding: 16px;
+    background: #07111f;
+    border-radius: 10px;
+}
+
+.config-status p {
+    margin: 0 0 8px;
+    font-size: 14px;
+}
+
+#configStatus {
+    color: #8fa5b9;
+}
+
+#configStatus.pending {
+    color: #f5c45b;
+}
+
+#configStatus.synced {
+    color: #2ed3c6;
+}
+
+#configStatus.error {
+    color: #ff7d74;
+}
+
+#configFeedback,
+#configLastUpdate {
+    color: #8fa5b9;
+    font-size: 13px;
+}
+
+@media (max-width: 600px) {
+
+    .config-summary {
+        grid-template-columns: 1fr;
+    }
+
+    #remoteConfigForm {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .remote-config-section {
+        padding: 16px;
+    }
+}
+
+
 @media (max-width: 600px) {
 
     #historyFilterForm {
