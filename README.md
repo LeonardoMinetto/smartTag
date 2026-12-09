@@ -5,6 +5,17 @@ Sistema IoT para monitoramento de localização e impactos durante o transporte 
 
 Projeto desenvolvido na disciplina de Internet das Coisas do curso de Engenharia de Computação da Universidade Tecnológica Federal do Paraná (UTFPR).
 
+
+## Acesso à aplicação
+
+O dashboard do SmartTag está disponível em:
+
+[https://smarttag.occamengenharia.workers.dev/](https://smarttag.occamengenharia.workers.dev/)
+
+O acesso é restrito aos usuários autorizados pelo
+Firebase Authentication.
+
+
 ## 1. Contextualização
 
 Durante o transporte de mercadorias sensíveis, impactos mecânicos e condições inadequadas de manuseio podem comprometer a integridade dos produtos. A ausência de registros sobre essas ocorrências dificulta a identificação das condições às quais a carga foi submetida durante o percurso.
@@ -336,8 +347,8 @@ A branch `develop` concentra as alterações integradas durante o desenvolviment
 
 | Documento | Descrição |
 | --- | --- |
-| [Arquitetura do sistema](docs/arquitetura.md) | Organização dos componentes, comunicação, processamento e armazenamento dos dados |
-
+| [Arquitetura do sistema](docs/arquitetura.md) | Organização dos componentes e fluxos de comunicação |
+| [Instalação e execução](docs/instalacao.md) | Dependências, configuração do ambiente, execução e solução de problemas |
 
 
 ## 13. Instituição
