@@ -65,7 +65,7 @@ A temperatura interna do MPU-6050 não corresponde necessariamente à temperatur
 | Case impressa em 3D, projetada no SolidWorks | 1, aproximadamente 11 × 9 × 3 cm, paredes de cerca de 5 mm |
 | Papel fotográfico | 4 folhas usadas nas tentativas; cerca de 1/6 de folha na placa final |
 | Solução de corrosão | Usada em cerca de 6 placas de tentativa; volume não medido |
-| Solda e filamento de impressão | Quantidade não informada |
+| Solda e filamento de impressão | Vou perguntar e coloco aqui |
 
 ### 3.1. Montagem do protótipo
 
