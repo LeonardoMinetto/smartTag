@@ -135,7 +135,7 @@ Na raiz do repositório:
 ```bash
 docker run -d \
   --name smarttag-mqtt-test \
-  -p 127.0.0.1:1883:1883 \
+  -p 1883:1883 \
   -v "$(pwd)/mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
   eclipse-mosquitto:2
 ```
@@ -520,49 +520,50 @@ Exemplo:
 
 Esse endereço é ilustrativo e deve ser substituído pelo IP real.
 
+
 ### 10.2. Disponibilização do broker na rede local
 
-Por padrão, o arquivo `docker-compose.yml` utiliza:
+O arquivo `docker-compose.yml` utiliza a seguinte
+configuração:
 
 ```yaml
 ports:
-  - "127.0.0.1:1883:1883"
+  - "1883:1883"
 ```
 
-Essa configuração restringe o acesso ao broker ao próprio computador.
+Essa configuração disponibiliza a porta MQTT do container nas interfaces de rede do computador.
 
-Para permitir a conexão do ESP32, altere localmente a configuração:
-
-```yaml
-ports:
-  - "192.168.1.105:1883:1883"
-```
-
-Substitua o endereço pelo IP da interface de rede utilizada.
-
-Aplique a alteração:
+Para iniciar os serviços:
 
 ```bash
 docker compose up -d
 ```
 
-Caso esteja utilizando somente o broker isolado da seção 5, substitua o endereço `127.0.0.1` pelo IP local no argumento `-p` ao criar o container.
+Identifique o endereço IP do computador:
 
-Não exponha o broker em redes públicas ou diretamente na internet.
+```bash
+hostname -I
+```
 
-O Mosquitto utiliza conexões anônimas no ambiente atual de desenvolvimento.
+Utilize o endereço correspondente à interface de rede que permite a comunicação com o ESP32.
+
+O acesso depende das configurações de firewall e das restrições da rede utilizada.
+
+O Mosquitto utiliza conexões anônimas e sem TLS no ambiente atual de desenvolvimento. 
+
+O broker não deve ser exposto diretamente à internet.
+
 
 
 ### 10.3. Configuração do firmware
 
-Na raiz do repositório, crie o arquivo de configuração local:
+Na raiz do repositório, crie o arquivo de configuração local, caso ainda não exista:
 
 ```bash
 cp firmware/main/secrets.example.h firmware/main/secrets.h
 ```
 
-Edite o arquivo `firmware/main/secrets.h` conforme
-as características da rede utilizada.
+Edite o arquivo `firmware/main/secrets.h` conforme as características da rede utilizada.
 
 | Parâmetro | Descrição |
 | --- | --- |
@@ -573,21 +574,38 @@ as características da rede utilizada.
 | `WIFI_EAP_PASSWORD` | Senha da rede Enterprise |
 | `MQTT_BROKER_URI` | Endereço do broker MQTT |
 
-Para redes residenciais WPA2-Personal, utilize o
-modo 0 e preencha o SSID e a senha.
+#### Configuração WPA2-Personal
 
-Para redes WPA2-Enterprise, como a UTFPR-ALUNO,
-utilize o modo 1 e preencha o SSID, o usuário
-e a senha EAP.
+```c
+#define WIFI_USE_WPA2_ENTERPRISE 0
+#define WIFI_SSID "NOME_DA_REDE"
+#define WIFI_PASSWORD "SUA_SENHA"
+#define WIFI_EAP_USERNAME ""
+#define WIFI_EAP_PASSWORD ""
+#define MQTT_BROKER_URI "mqtt://192.168.1.100:1883"
+```
 
-O endereço do broker deve corresponder ao IP do
-computador responsável pela execução do Mosquitto.
+#### Configuração WPA2-Enterprise
 
-O arquivo `secrets.h` é ignorado pelo Git e não
-deve ser compartilhado publicamente.
+```c
+#define WIFI_USE_WPA2_ENTERPRISE 1
+#define WIFI_SSID "UTFPR-ALUNO"
+#define WIFI_PASSWORD ""
+#define WIFI_EAP_USERNAME "SEU_USUARIO"
+#define WIFI_EAP_PASSWORD "SUA_SENHA"
+#define MQTT_BROKER_URI "mqtt://192.168.1.100:1883"
+```
 
-Após alterar as configurações, é necessário
-recompilar e gravar o firmware no ESP32.
+O endereço IP apresentado nos exemplos deve ser substituído pelo endereço do computador responsável pela execução do Mosquitto.
+
+O arquivo `secrets.example.h` contém valores de exemplo e permanece versionado no repositório.
+
+O arquivo `secrets.h` é ignorado pelo Git e não deve ser compartilhado publicamente.
+
+A seleção do modo de autenticação ocorre durante a compilação. 
+
+Alterações nas configurações exigem uma nova compilação e gravação do firmware.
+
 
 
 ### 10.4. Compilação
@@ -662,22 +680,19 @@ A publicação de eventos depende do limite configurado no detector de impactos.
 
 A localização periódica possui intervalo configurado de dez minutos e depende da disponibilidade de uma posição GPS válida para armazenamento pelo backend.
 
+
 ### 10.8. Encerramento dos testes
 
-Após finalizar os testes físicos, restaure a configuração da porta do broker para:
-
-```yaml
-ports:
-  - "127.0.0.1:1883:1883"
-```
-
-Aplique novamente a configuração:
+Após finalizar os testes físicos, os containers podem ser encerrados com o seguinte comando, executado na raiz do repositório:
 
 ```bash
-docker compose up -d
+docker compose down
 ```
 
-Não versione alterações específicas de endereços IP ou credenciais pessoais.
+Os registros armazenados no Firebase permanecem disponíveis para consulta pelo dashboard.
+
+Não versione arquivos contendo credenciais pessoais ou configurações específicas do ambiente utilizado.
+
 
 ## 11. Gerenciamento dos containers
 

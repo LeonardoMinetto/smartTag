@@ -296,13 +296,22 @@ Para utilizar outro projeto Firebase, será necessário ajustar a configuração
 
 Para conectar o dispositivo físico ao broker, o ESP32 e o computador responsável pelos containers devem estar em redes que permitam a comunicação entre eles.
 
-Por padrão, o broker publica a porta 1883 somente na interface de loopback do computador.
+O Docker Compose disponibiliza o broker MQTT na porta 1883 do computador.
 
-Para testes físicos em uma rede privada confiável, configure localmente o endereço da interface de rede no arquivo `docker-compose.yml`.
+Na raiz do repositório, crie o arquivo de configuração local:
 
-Configure também o endereço do broker e as credenciais Wi-Fi no firmware.
+```bash
+cp firmware/main/secrets.example.h firmware/main/secrets.h
+```
 
-Não versione credenciais pessoais ou alterações de endereço específicas de uma máquina.
+Configure o arquivo `firmware/main/secrets.h` com as credenciais da rede Wi-Fi e o endereço IP do computador responsável pela execução do broker MQTT.
+
+O firmware suporta dois modos de autenticação:
+
+- WPA2-Personal: `WIFI_USE_WPA2_ENTERPRISE = 0`;
+- WPA2-Enterprise: `WIFI_USE_WPA2_ENTERPRISE = 1`.
+
+O arquivo `secrets.h` contém configurações locais e é ignorado pelo Git.
 
 Com o ambiente ESP-IDF ativado:
 
@@ -313,6 +322,11 @@ idf.py flash monitor
 ```
 
 O comando `idf.py build` pode ser executado sem o dispositivo conectado.
+
+O broker deve permanecer restrito a redes confiáveis, pois ainda utiliza conexões sem autenticação e TLS.
+
+Consulte o [manual de instalação](docs/instalacao.md) para obter detalhes sobre os parâmetros de configuração.
+
 
 ## 8. Comunicação MQTT
 
@@ -372,8 +386,8 @@ As mensagens publicadas manualmente representam dados simulados e não mediçõe
 | Configuração remota pelo dashboard | Implementada |
 | Configuração remota no firmware | Aguardando testes físicos |
 | Persistência das configurações na NVS | Aguardando testes físicos |
-| Suporte a Wi-Fi WPA2-Personal | Implementado |
-| Suporte a Wi-Fi WPA2-Enterprise | Implementado |
+| Suporte a Wi-Fi WPA2-Personal e WPA2-Enterprise | Implementado |
+| Separação das credenciais do firmware | Implementada |
 | Containerização do backend e broker | Implementada |
 | Publicação do frontend | Realizada |
 | Hospedagem remota dos containers | Pendente |

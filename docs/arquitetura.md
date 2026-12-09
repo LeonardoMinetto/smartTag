@@ -419,7 +419,9 @@ A implementação atual utiliza os seguintes mecanismos:
 - Separação das credenciais administrativas do código-fonte;
 - Utilização de variáveis de ambiente;
 - Execução do backend com usuário sem privilégios de root;
-- Restrição padrão da porta MQTT à interface de loopback.
+- Separação das credenciais Wi-Fi do código-fonte versionado;
+- Utilização de arquivos de configuração locais ignorados pelo Git;
+- Disponibilização do broker MQTT na porta 1883 para comunicação na rede local.
 
 O broker ainda permite conexões anônimas e não utiliza TLS.
 
