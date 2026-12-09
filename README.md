@@ -365,7 +365,8 @@ O desenvolvimento do SmartTag foi dividido entre as atividades relacionadas ao d
 - Desenvolvimento da plataforma web de monitoramento;
 - Integração entre a infraestrutura de comunicação e o Firebase;
 - Organização, processamento e visualização dos dados;
-- Desenvolvimento das funcionalidades do dashboard.
+- Desenvolvimento das funcionalidades do dashboard;
+- Documentação do projeto e organização do repositório.
 
 ### Tarcísio Reis
 
