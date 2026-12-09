@@ -342,8 +342,42 @@ O projeto utiliza Git e GitHub para organização do desenvolvimento.
 
 A branch `develop` concentra as alterações integradas durante o desenvolvimento. Novas funcionalidades, correções e documentação são desenvolvidas em branches específicas e integradas por meio de Pull Requests.
 
+## 12. Contribuição dos integrantes
 
-## 12. Documentação técnica
+O desenvolvimento do SmartTag foi dividido entre as atividades relacionadas ao dispositivo embarcado e à infraestrutura de software.
+
+### Leonardo Marino Minetto
+
+- Desenvolvimento da plataforma web de monitoramento;
+- Integração entre a infraestrutura de comunicação e o Firebase;
+- Organização, processamento e visualização dos dados;
+- Desenvolvimento das funcionalidades do dashboard.
+
+### Tarcísio Reis
+
+- Desenvolvimento do firmware do ESP32;
+- Integração dos sensores MPU-6050 e NEO-M8N;## Contribuição dos integrantes
+
+O desenvolvimento do SmartTag foi dividido entre as atividades relacionadas ao dispositivo embarcado e à infraestrutura de software.
+
+### Leonardo Marino Minetto
+
+- Desenvolvimento da plataforma web de monitoramento;
+- Integração entre a infraestrutura de comunicação e o Firebase;
+- Organização, processamento e visualização dos dados;
+- Desenvolvimento das funcionalidades do dashboard.
+
+### Tarcísio Reis
+
+- Desenvolvimento do firmware do ESP32;
+- Integração dos sensores MPU-6050 e NEO-M8N;
+- Configuração dos periféricos e das interfaces de comunicação;
+- Montagem e testes do dispositivo embarcado.
+- Configuração dos periféricos e das interfaces de comunicação;
+- Montagem e testes do dispositivo embarcado.
+
+
+## 13. Documentação técnica
 
 | Documento | Descrição |
 | --- | --- |
@@ -351,7 +385,7 @@ A branch `develop` concentra as alterações integradas durante o desenvolviment
 | [Instalação e execução](docs/instalacao.md) | Dependências, configuração do ambiente, execução e solução de problemas |
 
 
-## 13. Instituição
+## 14. Instituição
 
 Universidade Tecnológica Federal do Paraná (UTFPR)
 
