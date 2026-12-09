@@ -969,6 +969,33 @@ svg {
     font-size: 13px;
 }
 
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.logout-button {
+    min-height: 36px;
+    padding: 0 16px;
+
+    border: 1px solid var(--line);
+    border-radius: 10px;
+
+    background: var(--surface);
+    color: var(--muted);
+
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.logout-button:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
 @media (max-width: 600px) {
 
     .config-summary {
