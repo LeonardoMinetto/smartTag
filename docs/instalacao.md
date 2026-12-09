@@ -552,32 +552,43 @@ Não exponha o broker em redes públicas ou diretamente na internet.
 
 O Mosquitto utiliza conexões anônimas no ambiente atual de desenvolvimento.
 
+
 ### 10.3. Configuração do firmware
 
-A configuração atual do dispositivo encontra-se no arquivo:
+Na raiz do repositório, crie o arquivo de configuração local:
 
-```text
-firmware/main/main.c
+```bash
+cp firmware/main/secrets.example.h firmware/main/secrets.h
 ```
 
-Os parâmetros de rede e identificação devem ser ajustados de acordo com o ambiente utilizado.
+Edite o arquivo `firmware/main/secrets.h` conforme
+as características da rede utilizada.
 
-Exemplo:
+| Parâmetro | Descrição |
+| --- | --- |
+| `WIFI_USE_WPA2_ENTERPRISE` | 0 para Personal e 1 para Enterprise |
+| `WIFI_SSID` | Nome da rede Wi-Fi |
+| `WIFI_PASSWORD` | Senha da rede Personal |
+| `WIFI_EAP_USERNAME` | Usuário da rede Enterprise |
+| `WIFI_EAP_PASSWORD` | Senha da rede Enterprise |
+| `MQTT_BROKER_URI` | Endereço do broker MQTT |
 
-```c
-#define MQTT_BROKER_URI "mqtt://192.168.1.105:1883"
-#define MQTT_DEVICE_ID  "ST-042"
-```
+Para redes residenciais WPA2-Personal, utilize o
+modo 0 e preencha o SSID e a senha.
 
-O endereço do broker deve corresponder ao computador que executa o Mosquitto.
+Para redes WPA2-Enterprise, como a UTFPR-ALUNO,
+utilize o modo 1 e preencha o SSID, o usuário
+e a senha EAP.
 
-O firmware atual utiliza autenticação Wi-Fi Enterprise, configurada para a rede UTFPR-ALUNO.
+O endereço do broker deve corresponder ao IP do
+computador responsável pela execução do Mosquitto.
 
-Para utilizar uma rede residencial WPA2-Personal, é necessário adaptar a inicialização Wi-Fi, configurar a senha na estrutura `wifi_config_t` e remover a configuração de autenticação EAP e a chamada `esp_wifi_sta_enterprise_enable()`.
+O arquivo `secrets.h` é ignorado pelo Git e não
+deve ser compartilhado publicamente.
 
-Apenas substituir o nome da rede e a senha pode não ser suficiente, pois os métodos de autenticação são diferentes.
+Após alterar as configurações, é necessário
+recompilar e gravar o firmware no ESP32.
 
-Não adicione credenciais pessoais ao repositório.
 
 ### 10.4. Compilação
 

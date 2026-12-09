@@ -37,6 +37,7 @@ A SmartTag propõe um dispositivo embarcado capaz de monitorar impactos e coleta
 - Configuração de limites de impacto pelo dashboard;
 - Perfis de configuração para diferentes tipos de mercadorias;
 - Execução do backend e do broker MQTT em containers Docker.
+- Suporte a redes Wi-Fi WPA2-Personal e WPA2-Enterprise;
 
 A aplicação de configurações remotas diretamente no ESP32 encontra-se em desenvolvimento, com a implementação compilada e os testes físicos pendentes.
 
@@ -65,7 +66,8 @@ A temperatura interna do MPU-6050 não corresponde necessariamente à temperatur
 | Case impressa em 3D, projetada no SolidWorks | 1, aproximadamente 11 × 9 × 3 cm, paredes de cerca de 5 mm |
 | Papel fotográfico | 4 folhas usadas nas tentativas; cerca de 1/6 de folha na placa final |
 | Solução de corrosão | Usada em cerca de 6 placas de tentativa; volume não medido |
-| Solda e filamento de impressão | Vou perguntar e coloco aqui |
+| Filamento de impressão 3D | 66 g (25,06 m) |
+| Solda | Quantidade não mensurada |
 
 ### 3.1. Montagem do protótipo
 
@@ -191,7 +193,7 @@ Para executar os containers:
 
 Para compilar e gravar o firmware:
 
-- ESP-IDF;
+- ESP-IDF 6.1.0;
 - ESP32;
 - Cabo USB com suporte à transmissão de dados.
 
@@ -270,20 +272,25 @@ Para encerrar os serviços:
 docker compose down
 ```
 
-### 7.6. Execução local do frontend
+### 7.6. Acesso ao frontend
+
+O dashboard está disponível em:
+
+https://smarttag.occamengenharia.workers.dev/
+
+O acesso depende de autenticação por uma conta autorizada no Firebase Authentication.
+
+Alternativamente, é possível executar o frontend localmente:
 
 ```bash
 cd frontend
-python3 -m http.server 8000
+python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Acesse:
+Acesse http://localhost:8000 pelo navegador.
 
-http://localhost:8000
+Para utilizar outro projeto Firebase, será necessário ajustar a configuração pública presente no arquivo `frontend/firebase.js`, configurar os usuários e as respectivas regras de segurança.
 
-A autenticação também pode ser acessada pelo arquivo `testFirebase.html`.
-
-O frontend possui uma configuração de publicação na Cloudflare. Para utilizar outro projeto Firebase, será necessário ajustar a configuração pública presente no arquivo `frontend/firebase.js`, configurar os usuários e as respectivas regras de segurança.
 
 ### 7.7. Testes com o ESP32
 
@@ -365,6 +372,8 @@ As mensagens publicadas manualmente representam dados simulados e não mediçõe
 | Configuração remota pelo dashboard | Implementada |
 | Configuração remota no firmware | Aguardando testes físicos |
 | Persistência das configurações na NVS | Aguardando testes físicos |
+| Suporte a Wi-Fi WPA2-Personal | Implementado |
+| Suporte a Wi-Fi WPA2-Enterprise | Implementado |
 | Containerização do backend e broker | Implementada |
 | Publicação do frontend | Realizada |
 | Hospedagem remota dos containers | Pendente |
@@ -397,33 +406,18 @@ O desenvolvimento do SmartTag foi dividido entre as atividades relacionadas ao d
 ### Leonardo Marino Minetto
 
 - Desenvolvimento da plataforma web de monitoramento;
-- Integração entre a infraestrutura de comunicação e o Firebase;
-- Organização, processamento e visualização dos dados;
-- Desenvolvimento das funcionalidades do dashboard.
-
-### Tarcísio Reis
-
-- Desenvolvimento do firmware do ESP32;
-- Integração dos sensores MPU-6050 e NEO-M8N;## Contribuição dos integrantes
-
-O desenvolvimento do SmartTag foi dividido entre as atividades relacionadas ao dispositivo embarcado e à infraestrutura de software.
-
-### Leonardo Marino Minetto
-
-- Desenvolvimento da plataforma web de monitoramento;
-- Integração entre a infraestrutura de comunicação e o Firebase;
-- Organização, processamento e visualização dos dados;
-- Desenvolvimento das funcionalidades do dashboard;
-- Documentação do projeto e organização do repositório.
+- Desenvolvimento do backend e integração com o Firebase;
+- Processamento e visualização dos dados;
+- Containerização dos serviços e publicação do frontend;
+- Documentação e organização do repositório.
 
 ### Tarcísio Reis
 
 - Desenvolvimento do firmware do ESP32;
 - Integração dos sensores MPU-6050 e NEO-M8N;
 - Configuração dos periféricos e das interfaces de comunicação;
-- Montagem e testes do dispositivo embarcado.
-- Configuração dos periféricos e das interfaces de comunicação;
-- Montagem e testes do dispositivo embarcado.
+- Montagem e testes do dispositivo embarcado;
+- Documentação dos materiais e procedimentos de montagem.
 
 
 ## 13. Documentação técnica
