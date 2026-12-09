@@ -31,3 +31,53 @@ Uma ocorrência é adicionada ao histórico quando uma leitura ultrapassa um des
 Execute o comando `python3 -m http.server 8000`.
 
 Acesse `http://localhost:8000`.
+
+## 3. Hardware
+
+### Materiais
+
+| Material | Quantidade / observação |
+|---|---:|
+| Placa de fenolite com módulo ESP32-WROOM soldado diretamente | 1 |
+| MPU-6050 em módulo GY-521 | 1 |
+| GPS GY-GPSV3 com NEO-M8N | 1 |
+| Bateria 18650, 3,7 V, 6800 mAh | 1 |
+| Módulo carregador TP4056 com proteção, Micro USB | 1 |
+| Regulador TPS63802 | 1 |
+| Case impressa em 3D, projetada no SolidWorks | 1, aproximadamente 11 × 9 × 3 cm |
+| Papel fotográfico | 4 folhas usadas nas tentativas; cerca de 1/6 de folha na placa final |
+| Solução de corrosão | Usada em cerca de 6 tentativas; volume não informado |
+| Solda e filamento de impressão | Quantidade não informada |
+
+### 3.1 Montagem do protótipo
+
+1. Imprimir o layout do circuito em papel fotográfico.
+2. Transferir o desenho para a placa de fenolite usando um ferro de passar.
+3. Corroer a placa.
+4. Soldar os componentes na placa.
+5. Acomodar o circuito na case projetada no SolidWorks e impressa em 3D.
+
+### 3.2 Conexões elétricas
+
+As conexões abaixo seguem os GPIOs configurados no firmware.
+
+| Origem | Destino | Sinal |
+|---|---|---|
+| MPU-6050 GY-521 SDA | ESP32 GPIO25 | I²C SDA |
+| MPU-6050 GY-521 SCL | ESP32 GPIO26 | I²C SCL |
+| GPS GY-GPSV3 TX | ESP32 GPIO16 | UART2 RX |
+| ESP32 GPIO17 | GPS GY-GPSV3 RX | UART2 TX |
+| Saída 3,3 V do TPS63802 | ESP32, MPU-6050 e GPS | Alimentação |
+| GND da alimentação e dos módulos | Todos os módulos | Terra comum |
+
+A alimentação parte da bateria 18650, passa pelo TP4056 e segue para o TPS63802, ajustado para fornecer 3,3 V às placas e módulos.
+
+**Esquema elétrico:** adicionar `docs/imagens/esquema_eletrico.png`.
+
+![Esquema elétrico](docs/imagens/esquema_eletrico.png)
+
+### 3.3 Protótipo montado
+
+Adicionar a fotografia em `docs/imagens/prototipo.jpg`.
+
+![Protótipo SmartTag](docs/imagens/prototipo.jpg)
