@@ -104,6 +104,7 @@ smartTag/
 ├── firmware/
 ├── frontend/
 ├── mosquitto/
+├── docs/
 ├── docker-compose.yml
 ├── wrangler.jsonc
 └── README.md
@@ -331,7 +332,15 @@ O projeto utiliza Git e GitHub para organização do desenvolvimento.
 A branch `develop` concentra as alterações integradas durante o desenvolvimento. Novas funcionalidades, correções e documentação são desenvolvidas em branches específicas e integradas por meio de Pull Requests.
 
 
-## 12. Instituição
+## 12. Documentação técnica
+
+| Documento | Descrição |
+| --- | --- |
+| [Arquitetura do sistema](docs/arquitetura.md) | Organização dos componentes, comunicação, processamento e armazenamento dos dados |
+
+
+
+## 13. Instituição
 
 Universidade Tecnológica Federal do Paraná (UTFPR)
 
