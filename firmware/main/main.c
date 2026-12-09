@@ -26,6 +26,7 @@
 #include "gps_neo_m8n.h"
 #include "mqtt_telemetry.h"
 #include "remote_config.h"
+#include "secrets.h"
 #define TAG "MAIN"
 
 // Wi-Fi (UTFPR-ALUNO - WPA2-Enterprise)
