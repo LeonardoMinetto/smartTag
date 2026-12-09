@@ -29,12 +29,14 @@
 #define TAG "MAIN"
 
 // Wi-Fi (UTFPR-ALUNO - WPA2-Enterprise)
-#define WIFI_SSID          "UTFPR-ALUNO"
-#define WIFI_EAP_USERNAME  "a2079038"
-#define WIFI_EAP_PASSWORD  "lzxhok34"
+#define WIFI_USE_WPA2_ENTERPRISE 0 // 1 = WPA2-Enterprise, 0 = WPA2-Personal
+#define WIFI_SSID          "AP 404"
+#define WIFI_PASSWORD      "0utr4s3nhaB0@"
+#define WIFI_EAP_USERNAME  "********"
+#define WIFI_EAP_PASSWORD  "********"
 
 // Broker MQTT público sem criptografia
-#define MQTT_BROKER_URI    "mqtt://172.30.10.40:1883"
+#define MQTT_BROKER_URI    "mqtt://192.168.3.89:1883"
 #define MQTT_DEVICE_ID     "ST-042"
 #define MQTT_TOPIC_IMPACT  "smarttag/" MQTT_DEVICE_ID "/events"
 #define MQTT_TOPIC_LOCATION "smarttag/" MQTT_DEVICE_ID "/location"
@@ -276,12 +278,36 @@ void app_main(void)
         },
     };
 
+    if (WIFI_USE_WPA2_ENTERPRISE) {
+        st_wifi_cfg.sta.threshold.authmode = WIFI_AUTH_WPA2_ENTERPRISE;
+        ESP_ERROR_CHECK(esp_eap_client_set_identity(
+            (const uint8_t *)WIFI_EAP_USERNAME,
+            strlen(WIFI_EAP_USERNAME)
+        ));
+        ESP_ERROR_CHECK(esp_eap_client_set_username(
+            (const uint8_t *)WIFI_EAP_USERNAME,
+            strlen(WIFI_EAP_USERNAME)
+        ));
+        ESP_ERROR_CHECK(esp_eap_client_set_password(
+            (const uint8_t *)WIFI_EAP_PASSWORD,
+            strlen(WIFI_EAP_PASSWORD)
+        ));
+    } else {
+        size_t sz_password = strlen(WIFI_PASSWORD);
+        if (sz_password >= sizeof(st_wifi_cfg.sta.password)) {
+            ESP_LOGE(TAG, "Senha Wi-Fi maior que o limite suportado");
+            return;
+        }
+
+        memcpy(st_wifi_cfg.sta.password, WIFI_PASSWORD, sz_password + 1);
+        st_wifi_cfg.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
+    }
+
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &st_wifi_cfg));
-    ESP_ERROR_CHECK(esp_eap_client_set_identity((const uint8_t *)WIFI_EAP_USERNAME, strlen(WIFI_EAP_USERNAME)));
-    ESP_ERROR_CHECK(esp_eap_client_set_username((const uint8_t *)WIFI_EAP_USERNAME, strlen(WIFI_EAP_USERNAME)));
-    ESP_ERROR_CHECK(esp_eap_client_set_password((const uint8_t *)WIFI_EAP_PASSWORD, strlen(WIFI_EAP_PASSWORD)));
-    ESP_ERROR_CHECK(esp_wifi_sta_enterprise_enable());
+    if (WIFI_USE_WPA2_ENTERPRISE) {
+        ESP_ERROR_CHECK(esp_wifi_sta_enterprise_enable());
+    }
     ESP_ERROR_CHECK(esp_wifi_start());
 
     ESP_LOGI(TAG, "Conectando ao Wi-Fi...");
