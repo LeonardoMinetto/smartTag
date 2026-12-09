@@ -29,19 +29,6 @@
 #include "secrets.h"
 #define TAG "MAIN"
 
-//============= testar removendo esse bloco ===================
-
-// Wi-Fi (UTFPR-ALUNO - WPA2-Enterprise)
-#define WIFI_USE_WPA2_ENTERPRISE 0 // 1 = WPA2-Enterprise, 0 = WPA2-Personal
-#define WIFI_SSID          "AP 404"
-#define WIFI_PASSWORD      "0utr4s3nhaB0@"
-#define WIFI_EAP_USERNAME  "********"
-#define WIFI_EAP_PASSWORD  "********"
-
-// Broker MQTT público sem criptografia
-#define MQTT_BROKER_URI    "mqtt://192.168.3.89:1883"
-
-//=============================================================
 
 #define MQTT_DEVICE_ID     "ST-042"
 #define MQTT_TOPIC_IMPACT  "smarttag/" MQTT_DEVICE_ID "/events"
