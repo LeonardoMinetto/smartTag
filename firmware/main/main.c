@@ -19,6 +19,7 @@
 #include "esp_log.h"
 #include "nvs_flash.h"
 #include "esp_netif.h"
+#include "esp_netif_sntp.h"
 #include "esp_event.h"
 #include "esp_wifi.h"
 #include "esp_eap_client.h"
@@ -309,6 +310,14 @@ void app_main(void)
     }
     ESP_LOGI(TAG, "Wi-Fi conectado!");
 
+    esp_sntp_config_t st_sntp_config =
+        ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+    s32_err = esp_netif_sntp_init(&st_sntp_config);
+    if (s32_err != ESP_OK) {
+        ESP_LOGW(TAG, "Falha ao iniciar sincronizacao de horario: %s",
+                 esp_err_to_name(s32_err));
+    }
+
     /* --- Inicialização dos Periféricos --- */
     s_h_impact_queue = xQueueCreate(IMPACT_QUEUE_LENGTH, sizeof(Mpu6050_ImpactEvent_t));
     if (s_h_impact_queue == NULL) {
@@ -365,7 +374,7 @@ void app_main(void)
     // Informa se o detector está disponível
     RemoteConfig_SetReady(b_mpu_ready);
 
-    if (xTaskCreate(MQTT_TelemetryTask, "mqtt", 4096, NULL, 6, NULL) != pdPASS) {
+    if (xTaskCreate(MQTT_TelemetryTask, "mqtt", 8192, NULL, 6, NULL) != pdPASS) {
         ESP_LOGE(TAG,
                 "Falha ao criar task MQTT");
 
