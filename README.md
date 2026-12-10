@@ -102,8 +102,6 @@ As conexões de sinal abaixo correspondem aos GPIOs configurados no firmware.
 
 ### 3.4. PCB
 
-Adicione a imagem do PCB em `docs/imagens/pcb.png`.
-
 ![PCB da SmartTag](docs/imagens/pcb.png)
 
 ## 4. Tecnologias utilizadas
