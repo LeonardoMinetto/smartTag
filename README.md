@@ -102,6 +102,12 @@ Adicionar a fotografia do protótipo em `docs/imagens/prototipo.jpg`.
 
 ![Protótipo SmartTag montado](docs/imagens/prototipo.jpg)
 
+### 3.4. PCB
+
+Adicione a imagem do PCB em `docs/imagens/pcb.png`.
+
+![PCB da SmartTag](docs/imagens/pcb.png)
+
 ## 4. Tecnologias utilizadas
 
 | Tecnologia | Aplicação |
@@ -384,8 +390,8 @@ As mensagens publicadas manualmente representam dados simulados e não mediçõe
 | Dashboard web | Implementado |
 | Mapas, gráficos e histórico | Implementados |
 | Configuração remota pelo dashboard | Implementada |
-| Configuração remota no firmware | Aguardando testes físicos |
-| Persistência das configurações na NVS | Aguardando testes físicos |
+| Configuração remota no firmware | Testado |
+| Persistência das configurações na NVS | Testado |
 | Suporte a Wi-Fi WPA2-Personal e WPA2-Enterprise | Implementado |
 | Separação das credenciais do firmware | Implementada |
 | Containerização do backend e broker | Implementada |

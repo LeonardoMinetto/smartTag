@@ -41,8 +41,8 @@
 
 // Configuração I2C/MPU
 #define MPU_I2C_PORT       I2C_NUM_0
-#define MPU_I2C_SDA_GPIO   25
-#define MPU_I2C_SCL_GPIO   26
+#define MPU_I2C_SDA_GPIO   32
+#define MPU_I2C_SCL_GPIO   33
 #define MPU_I2C_FREQ_HZ    40000
 #define MPU_I2C_ADDRESS    0x68
 #define MPU_SAMPLE_PERIOD_MS       5
