@@ -1,6 +1,7 @@
 #include "mqtt_telemetry.h"
 #include "remote_config.h"
 #include <stdio.h>
+#include <stddef.h>
 #include <string.h>
 #include <math.h>
 #include <time.h>
@@ -78,6 +79,7 @@ static esp_mqtt_client_handle_t s_h_mqtt_client = NULL;
 static nvs_handle_t s_h_nvs;
 static Mqtt_PendingImpactStore_t s_st_pending_store;
 static Mqtt_PendingLocationStore_t s_st_pending_location_store;
+static Mqtt_PendingImpactStore_t s_st_pending_store_scratch;
 static char s_ac_impact_topic[128];
 static char s_ac_location_topic[128];
 static volatile bool s_b_connected = false;
@@ -199,8 +201,24 @@ static esp_err_t prv_MQTT_GetInternetCoordinates(
 
 static esp_err_t prv_MQTT_CommitPendingStore(void)
 {
+    memset(&s_st_pending_store_scratch, 0,
+           sizeof(s_st_pending_store_scratch));
+    s_st_pending_store_scratch.u32_magic = s_st_pending_store.u32_magic;
+    s_st_pending_store_scratch.u16_version = s_st_pending_store.u16_version;
+    s_st_pending_store_scratch.u16_count = s_st_pending_store.u16_count;
+    for (uint16_t u16_i = 0; u16_i < s_st_pending_store.u16_count; ++u16_i) {
+        uint16_t u16_slot = (s_st_pending_store.u16_head + u16_i) %
+                            MQTT_PENDING_IMPACT_CAPACITY;
+        memcpy(s_st_pending_store_scratch.aac_payloads[u16_i],
+               s_st_pending_store.aac_payloads[u16_slot],
+               MQTT_JSON_BUFFER_MAX);
+    }
+
+    size_t sz_blob = offsetof(Mqtt_PendingImpactStore_t, aac_payloads) +
+                     (size_t)s_st_pending_store.u16_count *
+                         MQTT_JSON_BUFFER_MAX;
     esp_err_t s32_err = nvs_set_blob(s_h_nvs, MQTT_PENDING_STORE_KEY,
-                                     &s_st_pending_store, sizeof(s_st_pending_store));
+                                     &s_st_pending_store_scratch, sz_blob);
     if (s32_err != ESP_OK) return s32_err;
     return nvs_commit(s_h_nvs);
 }
@@ -217,11 +235,19 @@ static esp_err_t prv_MQTT_LoadPendingStore(void)
         return ESP_OK;
     }
     if (s32_err != ESP_OK) return s32_err;
-    if (sz_store != sizeof(s_st_pending_store) ||
-        s_st_pending_store.u32_magic != MQTT_PENDING_STORE_MAGIC ||
+    if (s_st_pending_store.u32_magic != MQTT_PENDING_STORE_MAGIC ||
         s_st_pending_store.u16_version != MQTT_PENDING_STORE_VERSION ||
         s_st_pending_store.u16_head >= MQTT_PENDING_IMPACT_CAPACITY ||
         s_st_pending_store.u16_count > MQTT_PENDING_IMPACT_CAPACITY) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    size_t sz_compact_store =
+        offsetof(Mqtt_PendingImpactStore_t, aac_payloads) +
+        (size_t)s_st_pending_store.u16_count * MQTT_JSON_BUFFER_MAX;
+    bool b_legacy_layout = sz_store == sizeof(s_st_pending_store);
+    if ((!b_legacy_layout && sz_store != sz_compact_store) ||
+        (!b_legacy_layout && s_st_pending_store.u16_head != 0)) {
         return ESP_ERR_INVALID_STATE;
     }
 
@@ -232,6 +258,14 @@ static esp_err_t prv_MQTT_LoadPendingStore(void)
                                      '\0', MQTT_JSON_BUFFER_MAX);
         if (p_c_end == NULL || p_c_end == s_st_pending_store.aac_payloads[u16_slot]) {
             return ESP_ERR_INVALID_STATE;
+        }
+    }
+
+    if (b_legacy_layout && sz_store != sz_compact_store) {
+        s32_err = prv_MQTT_CommitPendingStore();
+        if (s32_err != ESP_OK) {
+            ESP_LOGW(TAG, "Falha ao compactar fila de impactos na NVS: %s",
+                     esp_err_to_name(s32_err));
         }
     }
     return ESP_OK;
@@ -278,9 +312,31 @@ static esp_err_t prv_MQTT_RemovePendingImpact(void)
 
 static esp_err_t prv_MQTT_CommitPendingLocationStore(void)
 {
+    memset(&s_st_pending_store_scratch, 0,
+           sizeof(s_st_pending_store_scratch));
+    s_st_pending_store_scratch.u32_magic =
+        s_st_pending_location_store.u32_magic;
+    s_st_pending_store_scratch.u16_version =
+        s_st_pending_location_store.u16_version;
+    s_st_pending_store_scratch.u16_count =
+        s_st_pending_location_store.u16_count;
+    for (uint16_t u16_i = 0;
+         u16_i < s_st_pending_location_store.u16_count; ++u16_i) {
+        uint16_t u16_slot =
+            (s_st_pending_location_store.u16_head + u16_i) %
+            MQTT_PENDING_LOCATION_CAPACITY;
+        memcpy(s_st_pending_store_scratch.aac_payloads[u16_i],
+               s_st_pending_location_store.aac_payloads[u16_slot],
+               MQTT_JSON_BUFFER_MAX);
+    }
+
+    size_t sz_blob =
+        offsetof(Mqtt_PendingImpactStore_t, aac_payloads) +
+        (size_t)s_st_pending_location_store.u16_count *
+            MQTT_JSON_BUFFER_MAX;
     esp_err_t s32_err = nvs_set_blob(
         s_h_nvs, MQTT_PENDING_LOCATION_STORE_KEY,
-        &s_st_pending_location_store, sizeof(s_st_pending_location_store));
+        &s_st_pending_store_scratch, sz_blob);
     if (s32_err != ESP_OK) return s32_err;
     return nvs_commit(s_h_nvs);
 }
@@ -301,8 +357,7 @@ static esp_err_t prv_MQTT_LoadPendingLocationStore(void)
         return ESP_OK;
     }
     if (s32_err != ESP_OK) return s32_err;
-    if (sz_store != sizeof(s_st_pending_location_store) ||
-        s_st_pending_location_store.u32_magic !=
+    if (s_st_pending_location_store.u32_magic !=
             MQTT_PENDING_LOCATION_STORE_MAGIC ||
         s_st_pending_location_store.u16_version !=
             MQTT_PENDING_LOCATION_STORE_VERSION ||
@@ -310,6 +365,17 @@ static esp_err_t prv_MQTT_LoadPendingLocationStore(void)
             MQTT_PENDING_LOCATION_CAPACITY ||
         s_st_pending_location_store.u16_count >
             MQTT_PENDING_LOCATION_CAPACITY) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    size_t sz_compact_store =
+        offsetof(Mqtt_PendingLocationStore_t, aac_payloads) +
+        (size_t)s_st_pending_location_store.u16_count *
+            MQTT_JSON_BUFFER_MAX;
+    bool b_legacy_layout =
+        sz_store == sizeof(s_st_pending_location_store);
+    if ((!b_legacy_layout && sz_store != sz_compact_store) ||
+        (!b_legacy_layout && s_st_pending_location_store.u16_head != 0)) {
         return ESP_ERR_INVALID_STATE;
     }
 
@@ -325,6 +391,15 @@ static esp_err_t prv_MQTT_LoadPendingLocationStore(void)
             p_c_end ==
                 s_st_pending_location_store.aac_payloads[u16_slot]) {
             return ESP_ERR_INVALID_STATE;
+        }
+    }
+
+    if (b_legacy_layout && sz_store != sz_compact_store) {
+        s32_err = prv_MQTT_CommitPendingLocationStore();
+        if (s32_err != ESP_OK) {
+            ESP_LOGW(TAG,
+                     "Falha ao compactar fila de localizacoes na NVS: %s",
+                     esp_err_to_name(s32_err));
         }
     }
     return ESP_OK;
