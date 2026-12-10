@@ -92,7 +92,7 @@ As conexões de sinal abaixo correspondem aos GPIOs configurados no firmware.
 | Saída de 3,3 V do TPS63802 | ESP32, MPU-6050 e GPS | Alimentação |
 | GND da alimentação | ESP32, MPU-6050 e GPS | Terra comum |
 
-## 3.2.1. Esquema elétrico:
+### 3.2.1. Esquema elétrico:
 
 ![Esquema elétrico da SmartTag](docs/imagens/esquema_eletrico.png)
 
