@@ -52,8 +52,8 @@
 
 // Configuração UART/GPS
 #define GPS_UART_PORT      UART_NUM_2
-#define GPS_UART_RX_GPIO   16
-#define GPS_UART_TX_GPIO   17
+#define GPS_UART_RX_GPIO   26
+#define GPS_UART_TX_GPIO   25
 #define GPS_BAUD_RATE      9600
 #define GPS_RX_BUFFER_SIZE 2048
 

@@ -452,10 +452,9 @@ static esp_err_t prv_MQTT_RemovePendingLocation(void)
     return s32_err;
 }
 
-static bool prv_MQTT_IsValidGpsPosition(const Gps_Data_t *p_st_gps)
+static bool prv_MQTT_HasValidGpsCoordinates(const Gps_Data_t *p_st_gps)
 {
     return p_st_gps != NULL &&
-           p_st_gps->b_position_valid &&
            isfinite(p_st_gps->f64_latitude_deg) &&
            isfinite(p_st_gps->f64_longitude_deg) &&
            p_st_gps->f64_latitude_deg >= -90.0 &&
@@ -722,9 +721,10 @@ static bool prv_MQTT_FormatJson(const Mqtt_TelemetryData_t *p_st_data,
         return false;
     }
 
-    bool b_position_valid =
+    bool b_gps_coordinates_valid =
         p_st_data->b_gps_available &&
-        prv_MQTT_IsValidGpsPosition(&p_st_data->st_gps);
+        prv_MQTT_HasValidGpsCoordinates(&p_st_data->st_gps);
+    bool b_position_valid = b_gps_coordinates_valid;
     const char *p_c_location_source =
         b_position_valid ? "gps" : "unavailable";
 
