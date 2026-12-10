@@ -19,21 +19,18 @@
 #include "esp_log.h"
 #include "nvs_flash.h"
 #include "esp_netif.h"
+#include "esp_netif_sntp.h"
 #include "esp_event.h"
 #include "esp_wifi.h"
 #include "esp_eap_client.h"
 #include "mpu6050_impact.h"
 #include "gps_neo_m8n.h"
 #include "mqtt_telemetry.h"
+#include "remote_config.h"
+#include "secrets.h"
 #define TAG "MAIN"
 
-// Wi-Fi (UTFPR-ALUNO - WPA2-Enterprise)
-#define WIFI_SSID          "UTFPR-ALUNO"
-#define WIFI_EAP_USERNAME  "a2079038"
-#define WIFI_EAP_PASSWORD  "lzxhok34"
 
-// Broker MQTT público sem criptografia
-#define MQTT_BROKER_URI    "mqtt://172.30.10.40:1883"
 #define MQTT_DEVICE_ID     "ST-042"
 #define MQTT_TOPIC_IMPACT  "smarttag/" MQTT_DEVICE_ID "/events"
 #define MQTT_TOPIC_LOCATION "smarttag/" MQTT_DEVICE_ID "/location"
@@ -45,18 +42,18 @@
 
 // Configuração I2C/MPU
 #define MPU_I2C_PORT       I2C_NUM_0
-#define MPU_I2C_SDA_GPIO   25
-#define MPU_I2C_SCL_GPIO   26
+#define MPU_I2C_SDA_GPIO   32
+#define MPU_I2C_SCL_GPIO   33
 #define MPU_I2C_FREQ_HZ    40000
 #define MPU_I2C_ADDRESS    0x68
 #define MPU_SAMPLE_PERIOD_MS       5
-#define MPU_IMPACT_THRESHOLD_MPS2  5.0f
+#define MPU_IMPACT_THRESHOLD_MPS2 35.0
 #define IMPACT_QUEUE_LENGTH        8
 
 // Configuração UART/GPS
 #define GPS_UART_PORT      UART_NUM_2
-#define GPS_UART_RX_GPIO   16
-#define GPS_UART_TX_GPIO   17
+#define GPS_UART_RX_GPIO   26
+#define GPS_UART_TX_GPIO   25
 #define GPS_BAUD_RATE      9600
 #define GPS_RX_BUFFER_SIZE 2048
 
@@ -255,6 +252,10 @@ void app_main(void)
         s32_err = nvs_flash_init();
     }
     ESP_ERROR_CHECK(s32_err);
+    double f64_saved_threshold =
+    RemoteConfig_Load(
+        MPU_IMPACT_THRESHOLD_MPS2
+    );
 
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
@@ -271,12 +272,36 @@ void app_main(void)
         },
     };
 
+    if (WIFI_USE_WPA2_ENTERPRISE) {
+        st_wifi_cfg.sta.threshold.authmode = WIFI_AUTH_WPA2_ENTERPRISE;
+        ESP_ERROR_CHECK(esp_eap_client_set_identity(
+            (const uint8_t *)WIFI_EAP_USERNAME,
+            strlen(WIFI_EAP_USERNAME)
+        ));
+        ESP_ERROR_CHECK(esp_eap_client_set_username(
+            (const uint8_t *)WIFI_EAP_USERNAME,
+            strlen(WIFI_EAP_USERNAME)
+        ));
+        ESP_ERROR_CHECK(esp_eap_client_set_password(
+            (const uint8_t *)WIFI_EAP_PASSWORD,
+            strlen(WIFI_EAP_PASSWORD)
+        ));
+    } else {
+        size_t sz_password = strlen(WIFI_PASSWORD);
+        if (sz_password >= sizeof(st_wifi_cfg.sta.password)) {
+            ESP_LOGE(TAG, "Senha Wi-Fi maior que o limite suportado");
+            return;
+        }
+
+        memcpy(st_wifi_cfg.sta.password, WIFI_PASSWORD, sz_password + 1);
+        st_wifi_cfg.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
+    }
+
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &st_wifi_cfg));
-    ESP_ERROR_CHECK(esp_eap_client_set_identity((const uint8_t *)WIFI_EAP_USERNAME, strlen(WIFI_EAP_USERNAME)));
-    ESP_ERROR_CHECK(esp_eap_client_set_username((const uint8_t *)WIFI_EAP_USERNAME, strlen(WIFI_EAP_USERNAME)));
-    ESP_ERROR_CHECK(esp_eap_client_set_password((const uint8_t *)WIFI_EAP_PASSWORD, strlen(WIFI_EAP_PASSWORD)));
-    ESP_ERROR_CHECK(esp_wifi_sta_enterprise_enable());
+    if (WIFI_USE_WPA2_ENTERPRISE) {
+        ESP_ERROR_CHECK(esp_wifi_sta_enterprise_enable());
+    }
     ESP_ERROR_CHECK(esp_wifi_start());
 
     ESP_LOGI(TAG, "Conectando ao Wi-Fi...");
@@ -284,6 +309,14 @@ void app_main(void)
         vTaskDelay(pdMS_TO_TICKS(100));
     }
     ESP_LOGI(TAG, "Wi-Fi conectado!");
+
+    esp_sntp_config_t st_sntp_config =
+        ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+    s32_err = esp_netif_sntp_init(&st_sntp_config);
+    if (s32_err != ESP_OK) {
+        ESP_LOGW(TAG, "Falha ao iniciar sincronizacao de horario: %s",
+                 esp_err_to_name(s32_err));
+    }
 
     /* --- Inicialização dos Periféricos --- */
     s_h_impact_queue = xQueueCreate(IMPACT_QUEUE_LENGTH, sizeof(Mpu6050_ImpactEvent_t));
@@ -301,8 +334,8 @@ void app_main(void)
     Mpu6050_ImpactConfig_t st_mpu_config = {
         .h_event_queue = s_h_impact_queue,
         .u32_sample_period_ms = MPU_SAMPLE_PERIOD_MS,
-        .f32_impact_accel_threshold_mps2 = MPU_IMPACT_THRESHOLD_MPS2,
-        .u8_accel_range = 0, // +/-2 g: maior resolucao para o limiar de teste de 5 m/s2.
+        .f64_impact_accel_threshold_mps2 = f64_saved_threshold,
+        .u8_accel_range = 3, // Escala de +/-16 g
         .u8_gyro_range = 0
     };
     bool b_mpu_ready = prv_MAIN_InitMpuWithFallback(&st_mpu_config);
@@ -327,13 +360,27 @@ void app_main(void)
     }
 
     /* --- Criação das Tasks --- */
-    if (xTaskCreate(MQTT_TelemetryTask, "mqtt", 4096, NULL, 6, NULL) != pdPASS) {
-        ESP_LOGE(TAG, "Falha ao criar task MQTT");
+
+    if (b_mpu_ready) {
+
+        if (xTaskCreate(MPU6050_ImpactTask, "mpu6050", 4096, NULL, configMAX_PRIORITIES - 3, NULL) != pdPASS) {
+            ESP_LOGE(TAG,
+                    "Falha ao criar task MPU6050");
+
+            b_mpu_ready = false;
+        }
+    }
+
+    // Informa se o detector está disponível
+    RemoteConfig_SetReady(b_mpu_ready);
+
+    if (xTaskCreate(MQTT_TelemetryTask, "mqtt", 8192, NULL, 6, NULL) != pdPASS) {
+        ESP_LOGE(TAG,
+                "Falha ao criar task MQTT");
+
         return;
     }
-    if (b_mpu_ready) {
-        xTaskCreate(MPU6050_ImpactTask, "mpu6050", 4096, NULL, configMAX_PRIORITIES - 3, NULL);
-    }
+
     xTaskCreate(prv_MAIN_GpsReaderTask, "gps", 3072, NULL, 5, NULL);
     if (xTaskCreate(prv_MAIN_GpsTelemetryTask, "gps_mqtt", 3072, NULL, 5, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Falha ao criar task de envio periodico do GPS");
@@ -350,6 +397,21 @@ void app_main(void)
 			 s_st_last_impact.f32_acceleration_mps2,
 			 s_st_last_impact.f32_velocity_mps,
 			 s_st_last_impact.f32_temperature_c);
+
+            if (s_b_gps_data_available_at_impact) {
+                ESP_LOGI(TAG,
+                         "GPS no impacto: fix=%s | lat=%.7f | lon=%.7f | alt=%.2f m | "
+                         "vel=%.2f km/h | curso=%.2f graus | satelites=%u",
+                         s_st_gps_data_at_impact.b_position_valid ? "valido" : "invalido",
+                         s_st_gps_data_at_impact.f64_latitude_deg,
+                         s_st_gps_data_at_impact.f64_longitude_deg,
+                         s_st_gps_data_at_impact.f32_altitude_m,
+                         s_st_gps_data_at_impact.f32_speed_kmh,
+                         s_st_gps_data_at_impact.f32_course_deg,
+                         (unsigned)s_st_gps_data_at_impact.u8_satellites);
+            } else {
+                ESP_LOGW(TAG, "GPS no impacto: dados indisponiveis");
+            }
 
             Mqtt_TelemetryData_t st_telemetry_data = {
                 .e_type = MQTT_TELEMETRY_TYPE_IMPACT,

@@ -27,6 +27,7 @@ static const float s_af32_accel_lsb_per_g[4] = {
 static int s_s32_i2c_port;
 static uint8_t s_u8_address;
 static Mpu6050_ImpactConfig_t s_st_cfg;
+static portMUX_TYPE s_st_threshold_mux = portMUX_INITIALIZER_UNLOCKED;
 static float s_f32_vx, s_f32_vy, s_f32_vz; // Acumuladores de velocidade pros 3 eixos
 
 // Escreve 1 byte num registrador do MPU via I2C
@@ -78,7 +79,7 @@ esp_err_t MPU6050_ImpactInit(int s32_i2c_port, uint8_t u8_i2c_address,
     if (!p_st_config || !p_st_config->h_event_queue ||
         p_st_config->u8_accel_range > 3 || p_st_config->u8_gyro_range > 3 ||
         p_st_config->u32_sample_period_ms == 0 ||
-        p_st_config->f32_impact_accel_threshold_mps2 <= 0.0f ||
+        p_st_config->f64_impact_accel_threshold_mps2 <= 0.0 ||
         (u8_i2c_address != 0x68 && u8_i2c_address != 0x69)) {
         return ESP_ERR_INVALID_ARG;
     }
@@ -129,6 +130,48 @@ esp_err_t MPU6050_ImpactInit(int s32_i2c_port, uint8_t u8_i2c_address,
     return ESP_OK;
 }
 
+
+esp_err_t MPU6050_ImpactSetThreshold(double f64_threshold)
+{
+    // Valida o novo limite de impacto
+    if (!isfinite(f64_threshold) ||
+        f64_threshold < 10.0 ||
+        f64_threshold > 100.0) {
+
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    // Protege a escrita da variável compartilhada
+    portENTER_CRITICAL(&s_st_threshold_mux);
+
+    s_st_cfg.f64_impact_accel_threshold_mps2 =
+        f64_threshold;
+
+    portEXIT_CRITICAL(&s_st_threshold_mux);
+
+    ESP_LOGI(TAG,
+             "Novo limite de impacto: %.2f m/s2",
+             f64_threshold);
+
+    return ESP_OK;
+}
+
+double MPU6050_ImpactGetThreshold(void)
+{
+    double f64_threshold;
+
+    // Protege a leitura da variável compartilhada
+    portENTER_CRITICAL(&s_st_threshold_mux);
+
+    f64_threshold =
+        s_st_cfg.f64_impact_accel_threshold_mps2;
+
+    portEXIT_CRITICAL(&s_st_threshold_mux);
+
+    return f64_threshold;
+}
+
+
 // Loop principal da task que monitora batidas
 void MPU6050_ImpactTask(void *p_v_parameters)
 {
@@ -168,11 +211,14 @@ void MPU6050_ImpactTask(void *p_v_parameters)
         float f32_linear_accel_est = fabsf(f32_magnitude - GRAVITY_MPS2);
 
         // Se passou do limiar configurado, temos um impacto
-        if (f32_linear_accel_est >= s_st_cfg.f32_impact_accel_threshold_mps2) {
+        double f64_threshold = MPU6050_ImpactGetThreshold();
+
+        if (f32_linear_accel_est >= f64_threshold) {        
             Mpu6050_ImpactEvent_t st_event = {
                 .b_impact = true,
                 .f32_velocity_mps = fabsf(s_f32_vx) + fabsf(s_f32_vy) + fabsf(s_f32_vz),
                 .f32_acceleration_mps2 = f32_linear_accel_est,
+                .f64_threshold_mps2 = f64_threshold,
 				.f32_temperature_c = f32_temp,
                 .s64_timestamp_us = s64_now_us
             };

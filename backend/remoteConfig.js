@@ -52,6 +52,8 @@ function startRemoteConfig(client) {
 
     console.log("Monitorando configurações da tag");
 
+    let lastPublishedPayload = null;
+
     configListener = (snapshot) => {
 
         const config = snapshot.val();
@@ -82,6 +84,12 @@ function startRemoteConfig(client) {
                 config.impact_threshold_mps2
         });
 
+        if (payload === lastPublishedPayload) {
+            return;
+        }
+
+        lastPublishedPayload = payload;
+
         client.publish(
             CONFIG_TOPIC,
             payload,
@@ -92,6 +100,9 @@ function startRemoteConfig(client) {
             (error) => {
 
                 if (error) {
+                    if (lastPublishedPayload === payload) {
+                        lastPublishedPayload = null;
+                    }
 
                     console.error(
                         "Erro ao publicar configuração:",

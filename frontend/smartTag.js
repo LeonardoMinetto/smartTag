@@ -10,7 +10,10 @@ import {
   orderByChild,
   limitToLast,
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-database.js";
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
+import {
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
 const DEVICE_ID = "ST-042";
 const MAX_EVENTS = 20;
@@ -22,6 +25,7 @@ const elements = Object.fromEntries([
   "refreshButton", "refreshLabel", "impactValue", "impactQuality",
   "accelerationValue", "orientationValue", "orientationQuality",
   "angularVelocityValue", "occurrenceCount", "occurrenceList", "dashboardStatus",
+  "logoutButton",
 ].map((id) => [id, document.getElementById(id)]));
 
 const missingElements = Object.entries(elements)
@@ -239,6 +243,18 @@ if (missingElements.length > 0) {
   renderOccurrences();
   renderTelemetry(null);
   setLoading(true);
+  elements.logoutButton.addEventListener("click", async () => {
+    elements.logoutButton.disabled = true;
+
+    try {
+      await signOut(auth);
+    } catch (error) {
+      elements.dashboardStatus.textContent = "Erro ao sair";
+      elements.logoutButton.disabled = false;
+
+      console.error("Erro ao encerrar sessão:", error);
+    }
+  });
   onAuthStateChanged(auth, (user) => {
     stopListening();
     if (!user) {

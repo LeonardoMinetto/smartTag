@@ -1,367 +1,457 @@
+
 # SmartTag
 
-**Sistema IoT para monitoramento de localização e eventos de impacto em cargas.**
+Sistema IoT para monitoramento de localização e impactos durante o transporte de cargas sensíveis.
 
-A SmartTag é um protótipo de Internet das Coisas (IoT) desenvolvido para acompanhar cargas durante o transporte, permitindo monitorar sua localização geográfica e identificar eventos de impacto. O sistema integra sensores físicos, processamento embarcado, comunicação MQTT, armazenamento em nuvem e uma aplicação web para consulta das informações.
+Projeto desenvolvido na disciplina de Internet das Coisas do curso de Engenharia de Computação da Universidade Tecnológica Federal do Paraná (UTFPR).
 
-## 1. Objetivo do projeto
 
-O objetivo da SmartTag é desenvolver um dispositivo capaz de monitorar as condições de movimentação de uma carga e disponibilizar informações relevantes para seu acompanhamento.
+## Acesso à aplicação
 
-O ESP32 realiza a aquisição dos dados dos sensores e o processamento local das leituras. Quando identifica um evento de impacto que ultrapassa o parâmetro estabelecido, o dispositivo registra a ocorrência e a encaminha à plataforma. As informações de localização também são transmitidas periodicamente.
+O dashboard do SmartTag está disponível em:
 
-A aplicação web permite consultar os registros, visualizar a posição geográfica da tag e analisar o histórico de ocorrências.
+[https://smarttag.occamengenharia.workers.dev/](https://smarttag.occamengenharia.workers.dev/)
 
-## 2. Arquitetura do sistema
+O acesso é restrito aos usuários autorizados pelo
+Firebase Authentication.
 
-A arquitetura da SmartTag está organizada em quatro camadas:
 
-1. **Dispositivos:** aquisição de dados pelo MPU-6050 e NEO-M8N, controlada pelo ESP32.
-2. **Conectividade:** comunicação Wi-Fi e troca de mensagens pelo protocolo MQTT, utilizando Eclipse Mosquitto.
-3. **Plataforma:** processamento das mensagens pelo backend Node.js e persistência no Firebase Realtime Database.
-4. **Aplicação:** dashboard web para visualização dos dados, localização, impactos e estatísticas.
+## 1. Contextualização
 
-### Fluxo de funcionamento
+Durante o transporte de mercadorias sensíveis, impactos mecânicos e condições inadequadas de manuseio podem comprometer a integridade dos produtos. A ausência de registros sobre essas ocorrências dificulta a identificação das condições às quais a carga foi submetida durante o percurso.
 
-O fluxo principal começa nos sensores, passa pelo firmware e pelo broker MQTT e chega ao backend, que valida e armazena os registros no Firebase. A aplicação web consulta o banco de dados e apresenta as informações ao usuário.
+A SmartTag propõe um dispositivo embarcado capaz de monitorar impactos e coletar informações de localização, transmitindo os dados por meio do protocolo MQTT para uma infraestrutura de armazenamento e visualização.
 
-O sistema também possui comunicação no sentido inverso para configuração remota do dispositivo, permitindo enviar parâmetros de funcionamento pela plataforma.
+## 2. Funcionalidades
 
-## 3. Componentes e tecnologias
+- Detecção de impactos por meio de um sensor inercial;
+- Coleta de coordenadas geográficas por GPS;
+- Registro da temperatura medida pelo sensor inercial;
+- Comunicação utilizando o protocolo MQTT;
+- Armazenamento de dados no Firebase Realtime Database;
+- Autenticação de usuários;
+- Visualização de localizações e impactos em mapa interativo;
+- Histórico de ocorrências;
+- Gráficos e estatísticas de impactos;
+- Filtragem de registros por período;
+- Configuração de limites de impacto pelo dashboard;
+- Perfis de configuração para diferentes tipos de mercadorias;
+- Execução do backend e do broker MQTT em containers Docker.
+- Suporte a redes Wi-Fi WPA2-Personal e WPA2-Enterprise;
 
-### Hardware
+A aplicação de configurações remotas diretamente no ESP32 encontra-se em desenvolvimento, com a implementação compilada e os testes físicos pendentes.
+
+## 3. Hardware
 
 | Componente | Função |
-|---|---|
-| ESP32 | Microcontrolador responsável pelo processamento e comunicação |
-| MPU-6050 | Acelerômetro e giroscópio para identificação de movimentos e impactos |
-| NEO-M8N | Módulo GPS para obtenção da localização geográfica |
+| --- | --- |
+| ESP32 | Processamento e comunicação sem fio |
+| MPU-6050 | Medição de aceleração, velocidade angular e temperatura interna do sensor |
+| NEO-M8N | Obtenção de coordenadas geográficas |
 
-### Software
+O ESP32 realiza a aquisição e o processamento das leituras dos sensores. Os eventos de impacto e as informações de localização são transmitidos ao broker MQTT utilizando uma conexão Wi-Fi.
+
+A temperatura interna do MPU-6050 não corresponde necessariamente à temperatura ambiente da carga.
+
+### Materiais utilizados e quantidades
+
+| Material | Quantidade / observação |
+| --- | --- |
+| Placa de fenolite com ESP32-WROOM soldado diretamente | 1 |
+| MPU-6050 em módulo GY-521 | 1 |
+| GPS GY-GPSV3 com receptor NEO-M8N | 1 |
+| Bateria 18650, 3,7 V e 6800 mAh | 1 |
+| Módulo carregador TP4056 com proteção | 1 |
+| Regulador TPS63802 | 1 |
+| Case impressa em 3D, projetada no SolidWorks | 1, aproximadamente 11 × 9 × 3 cm, paredes de cerca de 5 mm |
+| Papel fotográfico | 4 folhas usadas nas tentativas; cerca de 1/6 de folha na placa final |
+| Solução de corrosão | Usada em cerca de 6 placas de tentativa; volume não medido |
+| Filamento de impressão 3D | 66 g (25,06 m) |
+| Solda | Quantidade não mensurada |
+
+### 3.1. Montagem do protótipo
+
+1. Imprimir o layout do circuito em papel fotográfico.
+2. Transferir o desenho para a placa de fenolite usando um ferro de passar.
+3. Corroer a placa; a substância e o volume utilizados não foram medidos.
+4. Soldar os componentes na placa.
+5. Acomodar o conjunto na case projetada no SolidWorks e impressa em 3D.
+
+A alimentação parte da bateria 18650, passa pelo TP4056 e segue para o TPS63802, ajustado para fornecer 3,3 V ao ESP32, ao MPU-6050 e ao GPS.
+
+### 3.2. Conexões elétricas
+
+As conexões de sinal abaixo correspondem aos GPIOs configurados no firmware.
+
+| Origem | Destino | Sinal |
+| --- | --- | --- |
+| MPU-6050 GY-521 SDA | ESP32 GPIO25 | I²C SDA |
+| MPU-6050 GY-521 SCL | ESP32 GPIO26 | I²C SCL |
+| GPS GY-GPSV3 TX | ESP32 GPIO16 | UART2 RX |
+| ESP32 GPIO17 | GPS GY-GPSV3 RX | UART2 TX |
+| Saída de 3,3 V do TPS63802 | ESP32, MPU-6050 e GPS | Alimentação |
+| GND da alimentação | ESP32, MPU-6050 e GPS | Terra comum |
+
+### 3.2.1. Esquema elétrico:
+
+![Esquema elétrico da SmartTag](docs/imagens/esquema_eletrico.png)
+
+### 3.3. Protótipo montado
+
+![Protótipo SmartTag montado](docs/imagens/prototipo.jpg)
+
+### 3.4. PCB
+
+![PCB da SmartTag](docs/imagens/pcb.png)
+
+## 4. Tecnologias utilizadas
 
 | Tecnologia | Aplicação |
-|---|---|
-| ESP-IDF | Desenvolvimento do firmware |
-| FreeRTOS | Gerenciamento das tarefas embarcadas |
-| MQTT | Comunicação entre os dispositivos e a plataforma |
+| --- | --- |
+| C | Desenvolvimento do firmware |
+| ESP-IDF | Framework de desenvolvimento embarcado |
+| FreeRTOS | Gerenciamento de tarefas no ESP32 |
+| MQTT | Comunicação entre dispositivo e backend |
 | Eclipse Mosquitto | Broker MQTT |
-| Node.js | Processamento e validação das mensagens |
-| Firebase Realtime Database | Armazenamento dos registros |
-| Firebase Authentication | Autenticação dos usuários |
-| HTML, CSS e JavaScript | Desenvolvimento da interface web |
-| Leaflet | Visualização cartográfica |
-| Chart.js | Construção dos gráficos |
-| Cloudflare | Hospedagem e disponibilização da aplicação web |
-| Docker Compose | Inicialização do broker MQTT |
+| Node.js | Processamento das mensagens |
+| Firebase Realtime Database | Armazenamento dos dados |
+| Firebase Authentication | Autenticação de usuários |
+| HTML, CSS e JavaScript | Desenvolvimento do dashboard |
+| Leaflet | Visualização de mapas |
+| Chart.js | Visualização de gráficos |
+| Docker | Execução dos serviços em containers |
+| Docker Compose | Gerenciamento dos containers |
+| Cloudflare | Hospedagem do frontend |
+| Git e GitHub | Versionamento e gerenciamento do projeto |
 
-## 4. Estrutura do repositório
+## 5. Arquitetura
+
+O sistema é dividido em quatro camadas: dispositivo embarcado, comunicação MQTT, processamento e armazenamento dos dados e interface de visualização.
+
+```mermaid
+flowchart TD
+    MPU["MPU-6050"] --> ESP["ESP32"]
+    GPS["NEO-M8N"] --> ESP
+
+    subgraph LOCAL["Infraestrutura local - Docker Compose"]
+        MQTT["Broker Mosquitto"]
+        BACK["Backend Node.js"]
+        MQTT <-->|MQTT| BACK
+    end
+
+    ESP -->|Wi-Fi / MQTT| MQTT
+    MQTT -.->|Configuracao remota em validacao| ESP
+
+    BACK <-->|Firebase Admin SDK| DB["Firebase Realtime Database"]
+
+    subgraph WEB["Aplicacao web - Cloudflare"]
+        DASH["Dashboard SmartTag"]
+    end
+
+    DB <-->|Firebase SDK| DASH
+    AUTH["Firebase Authentication"] <--> DASH
+    USER["Usuario"] <--> DASH
+```
+
+O dispositivo publica mensagens MQTT contendo eventos de impacto e dados de localização. O backend recebe essas mensagens, valida os campos e armazena as informações no Firebase.
+
+O dashboard consulta os registros armazenados e apresenta os dados por meio de mapas, gráficos e históricos.
+
+A interface também permite solicitar alterações nos limites de impacto. O backend encaminha essas solicitações ao broker MQTT. A aplicação e a confirmação dessas configurações pelo firmware ainda aguardam validação física.
+
+## 6. Estrutura do repositório
 
 ```text
 smartTag/
 ├── backend/
-│   ├── index.js
-│   ├── firebase.js
-│   ├── package.json
-│   └── .env.example
-│
 ├── firmware/
-│   ├── main/
-│   │   ├── main.c
-│   │   ├── mpu6050_impact.c
-│   │   ├── mpu6050_impact.h
-│   │   ├── gps_neo_m8n.c
-│   │   ├── gps_neo_m8n.h
-│   │   ├── mqtt_telemetry.c
-│   │   └── mqtt_telemetry.h
-│   ├── CMakeLists.txt
-│   └── sdkconfig
-│
 ├── frontend/
-│   ├── index.html
-│   ├── smartTag.js
-│   ├── map.js
-│   ├── charts.js
-│   ├── historyFilters.js
-│   ├── firebase.js
-│   └── styles.css
-│
 ├── mosquitto/
-│   └── config/
-│       └── mosquitto.conf
-│
+├── docs/
 ├── docker-compose.yml
+├── wrangler.jsonc
 └── README.md
 ```
 
-## 5. Funcionamento das camadas
+- `backend/`: processamento das mensagens MQTT e integração com o Firebase.
+- `firmware/`: código embarcado e comunicação com os sensores.
+- `frontend/`: arquivos da interface web.
+- `mosquitto/`: configuração do broker MQTT.
+- `docker-compose.yml`: definição dos serviços em containers.
+- `wrangler.jsonc`: configuração de publicação do frontend na Cloudflare.
 
-### 5.1 Firmware
+## 7. Instalação e execução
 
-O firmware é desenvolvido em C utilizando ESP-IDF.
+### 7.1. Pré-requisitos
 
-Suas principais responsabilidades são:
+Para executar os containers:
 
-- Inicializar e conectar o ESP32 à rede Wi-Fi.
-- Realizar a comunicação I²C com o MPU-6050.
-- Adquirir e processar os dados de aceleração e rotação.
-- Identificar eventos de impacto com base em um limiar configurado.
-- Realizar a comunicação UART com o GPS NEO-M8N.
-- Publicar informações de localização periodicamente.
-- Transmitir eventos de impacto pelo MQTT.
-- Manter registros pendentes de impacto na memória não volátil (NVS), permitindo novas tentativas de envio quando necessário.
+- Git;
+- Docker Engine ou Docker Desktop;
+- Docker Compose;
+- Conexão com a internet;
+- Projeto Firebase configurado;
+- Credencial autorizada de uma conta de serviço do Firebase.
 
-O firmware utiliza tarefas do FreeRTOS para separar a aquisição dos sensores, a leitura do GPS e a comunicação MQTT.
+Para compilar e gravar o firmware:
 
-**Parâmetros atualmente definidos no código:**
+- ESP-IDF 6.1.0;
+- ESP32;
+- Cabo USB com suporte à transmissão de dados.
 
-| Parâmetro | Configuração |
-|---|---|
-| Período de amostragem do MPU-6050 | 5 ms |
-| Limiar de impacto | 5,0 m/s² |
-| Intervalo de publicação do GPS | 10 minutos |
-| Comunicação I²C | GPIO 25 (SDA) e GPIO 26 (SCL) |
-| Comunicação UART do GPS | GPIO 16 (RX) e GPIO 17 (TX) |
-
-### 5.2 Conectividade MQTT
-
-O Eclipse Mosquitto atua como intermediário entre os dispositivos e o backend.
-
-Os tópicos utilizados pelo firmware são:
-
-| Tópico | Informação |
-|---|---|
-| `smarttag/ST-042/events` | Eventos de impacto |
-| `smarttag/ST-042/location` | Informações de localização |
-
-As mensagens são transmitidas em formato JSON.
-
-O firmware utiliza QoS 2 para publicação, com confirmação de entrega pelo protocolo MQTT.
-
-O broker está configurado para utilizar a porta 1883. A configuração atual permite conexões anônimas e não utiliza TLS, sendo adequada apenas ao ambiente de testes controlado do protótipo.
-
-### 5.3 Backend e armazenamento
-
-O backend utiliza Node.js e a biblioteca MQTT para estabelecer conexão com o broker e receber as mensagens publicadas pelo dispositivo.
-
-As mensagens são validadas antes de serem armazenadas no Firebase Realtime Database.
-
-A organização dos registros segue a estrutura:
-
-```text
-devices/
-└── ST-042/
-    ├── events/
-    │   └── event_id/
-    │       ├── impact
-    │       ├── acceleration_mps2
-    │       ├── temperature_c
-    │       └── received_at
-    │
-    ├── locations/
-    │   └── location_id/
-    │       ├── latitude_deg
-    │       ├── longitude_deg
-    │       ├── altitude_m
-    │       ├── speed_kmh
-    │       └── received_at
-    │
-    └── last_location/
-```
-
-Os identificadores dos eventos são gerados pelo Firebase. O campo `received_at` registra o horário de recebimento da mensagem pelo backend.
-
-### 5.4 Aplicação web
-
-O dashboard permite acompanhar as informações armazenadas no Firebase.
-
-As funcionalidades implementadas incluem:
-
-- Consulta dos eventos de impacto.
-- Visualização da localização geográfica em mapa interativo.
-- Representação do trajeto registrado.
-- Exibição dos impactos associados às coordenadas disponíveis.
-- Consulta do histórico de ocorrências.
-- Filtros por intervalo de datas.
-- Gráficos de intensidade e frequência dos impactos.
-- Cálculo de impacto máximo e médio.
-- Autenticação de usuários.
-- Sincronização das informações com o Firebase.
-
-A aplicação está publicada na plataforma Cloudflare.
-
-## 6. Configuração e execução
-
-### 6.1 Pré-requisitos
-
-Para executar os serviços localmente, são necessários:
-
-- Docker e Docker Compose.
-- Node.js.
-- ESP-IDF configurado para ESP32.
-- Python 3, para servir a aplicação web localmente.
-- Projeto Firebase configurado.
-- Credenciais de acesso ao Firebase.
-
-### 6.2 Inicialização do broker MQTT
-
-Na raiz do repositório, execute:
+### 7.2. Clonagem do repositório
 
 ```bash
-docker compose up -d
+git clone https://github.com/LeonardoMinetto/smartTag.git
+cd smartTag
+git switch develop
 ```
 
-Para verificar se o container está em execução:
+### 7.3. Configuração do backend
+
+Crie o arquivo de variáveis de ambiente:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Configure o arquivo `backend/.env`:
+
+```env
+MQTT_BROKER_URL=mqtt://mosquitto:1883
+FIREBASE_DATABASE_URL=URL_DO_FIREBASE
+GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firebase_admin_key
+```
+
+Substitua `URL_DO_FIREBASE` pela URL do banco de dados autorizado.
+
+O Docker Compose sobrescreve as variáveis referentes ao endereço do broker e ao caminho interno da credencial.
+
+### 7.4. Credenciais do Firebase
+
+Crie o diretório destinado à credencial:
+
+```bash
+mkdir -p ~/.config/smarttag
+chmod 700 ~/.config/smarttag
+```
+
+Armazene a credencial autorizada no seguinte caminho:
+
+```text
+~/.config/smarttag/firebase-admin-key.json
+```
+
+Restrinja as permissões do arquivo ao proprietário ou aos usuários necessários para a execução do serviço. O usuário do container deve possuir permissão de leitura.
+
+A credencial será disponibilizada ao backend por meio dos secrets do Docker Compose.
+
+Arquivos de credenciais e variáveis de ambiente não devem ser adicionados ao repositório.
+
+### 7.5. Inicialização dos containers
+
+Na raiz do projeto:
+
+```bash
+docker compose up -d --build
+```
+
+Verifique os serviços:
 
 ```bash
 docker compose ps
 ```
 
-O broker ficará disponível na porta 1883 do computador hospedeiro.
-
-### 6.3 Configuração e execução do backend
-
-Entre na pasta do backend:
+Acompanhe os logs:
 
 ```bash
-cd backend
+docker compose logs -f backend
 ```
 
-Instale as dependências:
+Para encerrar os serviços:
 
 ```bash
-npm install
+docker compose down
 ```
 
-Crie o arquivo de configuração:
+### 7.6. Acesso ao frontend
+
+O dashboard está disponível em:
+
+https://smarttag.occamengenharia.workers.dev/
+
+O acesso depende de autenticação por uma conta autorizada no Firebase Authentication.
+
+Alternativamente, é possível executar o frontend localmente:
 
 ```bash
-cp .env.example .env
+cd frontend
+python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Configure as variáveis de ambiente:
+Acesse http://localhost:8000 pelo navegador.
 
-```env
-MQTT_BROKER_URL=mqtt://127.0.0.1:1883
-FIREBASE_DATABASE_URL=https://SEU-PROJETO-default-rtdb.firebaseio.com
-GOOGLE_APPLICATION_CREDENTIALS=/caminho/para/service-account.json
-```
+Para utilizar outro projeto Firebase, será necessário ajustar a configuração pública presente no arquivo `frontend/firebase.js`, configurar os usuários e as respectivas regras de segurança.
 
-O arquivo JSON deve corresponder a uma conta de serviço com as permissões necessárias para acessar o Firebase Realtime Database.
 
-Inicie o backend:
+### 7.7. Testes com o ESP32
+
+Para conectar o dispositivo físico ao broker, o ESP32 e o computador responsável pelos containers devem estar em redes que permitam a comunicação entre eles.
+
+O Docker Compose disponibiliza o broker MQTT na porta 1883 do computador.
+
+Na raiz do repositório, crie o arquivo de configuração local:
 
 ```bash
-node --env-file=.env index.js
+cp firmware/main/secrets.example.h firmware/main/secrets.h
 ```
 
-O terminal deverá indicar a conexão com o broker e a inscrição nos tópicos de telemetria.
+Configure o arquivo `firmware/main/secrets.h` com as credenciais da rede Wi-Fi e o endereço IP do computador responsável pela execução do broker MQTT.
 
-### 6.4 Compilação e gravação do firmware
+O firmware suporta dois modos de autenticação:
 
-Configure o ambiente ESP-IDF e entre na pasta do firmware:
+- WPA2-Personal: `WIFI_USE_WPA2_ENTERPRISE = 0`;
+- WPA2-Enterprise: `WIFI_USE_WPA2_ENTERPRISE = 1`.
+
+O arquivo `secrets.h` contém configurações locais e é ignorado pelo Git.
+
+Com o ambiente ESP-IDF ativado:
 
 ```bash
 cd firmware
-```
-
-Configure o alvo:
-
-```bash
-idf.py set-target esp32
-```
-
-Antes da compilação, configure localmente os parâmetros de conexão Wi-Fi, as credenciais necessárias e o endereço do broker MQTT. Não publique credenciais pessoais ou institucionais no repositório.
-
-Compile o projeto:
-
-```bash
 idf.py build
+idf.py flash monitor
 ```
 
-Grave o firmware na placa:
+O comando `idf.py build` pode ser executado sem o dispositivo conectado.
+
+O broker deve permanecer restrito a redes confiáveis, pois ainda utiliza conexões sem autenticação e TLS.
+
+Consulte o [manual de instalação](docs/instalacao.md) para obter detalhes sobre os parâmetros de configuração.
+
+
+## 8. Comunicação MQTT
+
+| Tópico | Finalidade |
+| --- | --- |
+| `smarttag/{id}/events` | Publicação de eventos de impacto |
+| `smarttag/{id}/location` | Publicação da localização |
+| `smarttag/{id}/config` | Envio de configurações ao dispositivo |
+| `smarttag/{id}/config/ack` | Confirmação de configurações aplicadas |
+
+O identificador utilizado no protótipo é `ST-042`.
+
+### 8.1. Monitoramento das mensagens
 
 ```bash
-idf.py -p /dev/ttyUSB0 flash monitor
+docker compose exec mosquitto mosquitto_sub \
+  -h localhost \
+  -t "smarttag/#" \
+  -v
 ```
 
-Substitua `/dev/ttyUSB0` pela porta serial identificada no computador.
+### 8.2. Simulação de impacto
 
-### 6.5 Execução local do dashboard
-
-Na raiz do repositório, execute:
+É possível testar a infraestrutura de software sem conectar o ESP32:
 
 ```bash
-python3 -m http.server 8000 --directory frontend
+docker compose exec mosquitto mosquitto_pub \
+  -h localhost \
+  -t "smarttag/ST-042/events" \
+  -q 1 \
+  -m '{"impact":true,"acceleration_mps2":42.5}'
 ```
 
-Acesse pelo navegador:
+O evento deverá ser processado pelo backend e armazenado no Firebase.
 
-```text
-http://localhost:8000
+### 8.3. Simulação de localização
+
+```bash
+docker compose exec mosquitto mosquitto_pub \
+  -h localhost \
+  -t "smarttag/ST-042/location" \
+  -q 1 \
+  -m '{"position_valid":true,"latitude_deg":-26.2281,"longitude_deg":-52.6706,"speed_kmh":45}'
 ```
 
-A autenticação e o acesso ao banco dependem das configurações do projeto Firebase.
+As mensagens publicadas manualmente representam dados simulados e não medições realizadas pelos sensores físicos.
 
-## 7. Testes e validação
+## 9. Estado de desenvolvimento
 
-Foram realizados testes funcionais básicos durante o desenvolvimento, verificando a comunicação entre os componentes e a apresentação das informações na aplicação.
+| Funcionalidade | Situação |
+| --- | --- |
+| Firmware para aquisição dos sensores | Implementado |
+| Comunicação MQTT | Implementada |
+| Integração com Firebase | Implementada |
+| Dashboard web | Implementado |
+| Mapas, gráficos e histórico | Implementados |
+| Configuração remota pelo dashboard | Implementada |
+| Configuração remota no firmware | Testado |
+| Persistência das configurações na NVS | Testado |
+| Suporte a Wi-Fi WPA2-Personal e WPA2-Enterprise | Implementado |
+| Separação das credenciais do firmware | Implementada |
+| Containerização do backend e broker | Implementada |
+| Publicação do frontend | Realizada |
+| Hospedagem remota dos containers | Pendente |
+| Autenticação e TLS no broker MQTT | Pendente |
 
-Os principais pontos de verificação são:
+## 10. Limitações atuais
 
-- Aquisição de dados pelo MPU-6050.
-- Recepção de coordenadas pelo GPS NEO-M8N.
-- Identificação de eventos de impacto.
-- Publicação das mensagens nos tópicos MQTT.
-- Recebimento e validação das mensagens pelo backend.
-- Persistência dos registros no Firebase.
-- Atualização das informações no dashboard.
-- Aplicação dos filtros de histórico.
-- Comunicação de configuração remota.
+O protótipo depende de uma conexão Wi-Fi para realizar a transmissão dos dados.
 
-É necessário distinguir os dados adquiridos pelos sensores físicos dos registros simulados utilizados nos testes da aplicação. Os registros de teste via MQTT não devem ser apresentados como medições físicas.
+O intervalo de publicação da localização é de dez minutos. A obtenção das coordenadas depende da disponibilidade de um sinal GPS válido.
 
-A validação de precisão, latência, perdas de mensagens e autonomia energética ainda depende de ensaios experimentais sistemáticos.
+A infraestrutura de processamento ainda é executada localmente por meio do Docker Compose.
 
-## 8. Limitações e trabalhos futuros
+O broker MQTT utiliza conexões sem autenticação no ambiente de desenvolvimento. Por esse motivo, não deve ser exposto diretamente à internet.
 
-O protótipo ainda apresenta limitações que devem ser consideradas em uma eventual aplicação logística.
+Os limites de impacto associados aos perfis de mercadoria são parâmetros de teste, sem validação experimental específica para cada categoria de carga.
 
-Entre os trabalhos futuros estão:
+A implementação da configuração remota no firmware permanece na branch develop (ambiente de testes) até a conclusão dos testes físicos.
 
-- Realização de testes prolongados em condições reais de transporte.
-- Avaliação da precisão do posicionamento GPS.
-- Avaliação da sensibilidade e dos limiares de detecção de impacto.
-- Análise do consumo energético e da autonomia da bateria.
-- Aprimoramento do circuito de alimentação.
-- Redução das dimensões físicas do dispositivo.
-- Implementação de comunicação móvel para operações fora de áreas com Wi-Fi.
-- Aprimoramento da segurança da comunicação MQTT.
-- Ampliação dos mecanismos de recuperação e monitoramento de falhas.
+## 11. Versionamento
 
-## 9. Evidências do desenvolvimento
+O projeto utiliza Git e GitHub para organização do desenvolvimento.
 
-As evidências do funcionamento devem acompanhar a documentação do projeto, incluindo:
+A branch `develop` concentra as alterações integradas durante o desenvolvimento. Novas funcionalidades, correções e documentação são desenvolvidas em branches específicas e integradas por meio de Pull Requests.
 
-- Fotografias do protótipo e dos componentes eletrônicos.
-- Registros do terminal durante a execução do firmware.
-- Mensagens recebidas pelo broker MQTT.
-- Registros armazenados no Firebase.
-- Capturas de tela das funcionalidades do dashboard.
-- Demonstração dos filtros de histórico e da configuração remota.
-- Vídeo demonstrativo do funcionamento integrado.
+## 12. Contribuição dos integrantes
 
-## 10. Gerenciamento do projeto
+O desenvolvimento do SmartTag foi dividido entre as atividades relacionadas ao dispositivo embarcado e à infraestrutura de software.
 
-O desenvolvimento é organizado por meio do GitHub, utilizando versionamento do código e organização das atividades em tarefas.
+### Leonardo Marino Minetto
 
-O repositório centraliza os componentes de firmware, backend, frontend e configuração do broker, permitindo acompanhar a evolução das implementações e registrar alterações.
+- Desenvolvimento da plataforma web de monitoramento;
+- Desenvolvimento do backend e integração com o Firebase;
+- Processamento e visualização dos dados;
+- Containerização dos serviços e publicação do frontend;
+- Documentação e organização do repositório.
 
-As atividades e pendências devem ser documentadas por meio de Issues e do quadro de gerenciamento utilizado pela equipe.
+### Tarcísio Reis
 
-## 11. Equipe
+- Desenvolvimento do firmware do ESP32;
+- Integração dos sensores MPU-6050 e NEO-M8N;
+- Configuração dos periféricos e das interfaces de comunicação;
+- Montagem e testes do dispositivo embarcado;
+- Documentação dos materiais e procedimentos de montagem.
 
-Projeto desenvolvido como atividade acadêmica da disciplina de Internet das Coisas (IoT), da Universidade Tecnológica Federal do Paraná (UTFPR), Campus Pato Branco.
 
-**Repositório:** [github.com/LeonardoMinetto/smartTag](https://github.com/LeonardoMinetto/smartTag)
+## 13. Documentação técnica
 
-**Aplicação:** Dashboard web da SmartTag, publicada na plataforma Cloudflare.
+| Documento | Descrição |
+| --- | --- |
+| [Arquitetura do sistema](docs/arquitetura.md) | Organização dos componentes e fluxos de comunicação |
+| [Instalação e execução](docs/instalacao.md) | Dependências, configuração do ambiente, execução e solução de problemas |
+
+
+## 14. Instituição
+
+Universidade Tecnológica Federal do Paraná (UTFPR)
+
+Campus Pato Branco
+
+Curso: Engenharia de Computação
+
+Disciplina: Internet das Coisas
+
+Projeto acadêmico desenvolvido em 2026.
