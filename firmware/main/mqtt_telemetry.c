@@ -432,7 +432,7 @@ static bool prv_MQTT_SetJsonItem(cJSON *p_st_object, const char *p_c_name,
     return false;
 }
 
-static esp_err_t prv_MQTT_ResolvePendingLocation(
+static esp_err_t prv_MQTT_ResolveLocationPayload(
     const char *p_c_payload, char *p_c_resolved, size_t sz_resolved)
 {
     if (p_c_payload == NULL || p_c_resolved == NULL ||
@@ -484,6 +484,23 @@ static esp_err_t prv_MQTT_ResolvePendingLocation(
 
     cJSON_Delete(p_st_json);
     return ESP_OK;
+}
+
+static const char *prv_MQTT_ResolveImpactLocation(
+    const char *p_c_payload, char *p_c_resolved, size_t sz_resolved)
+{
+    esp_err_t s32_err = prv_MQTT_ResolveLocationPayload(
+        p_c_payload, p_c_resolved, sz_resolved);
+    if (s32_err == ESP_OK) {
+        if (strcmp(p_c_payload, p_c_resolved) != 0) {
+            ESP_LOGI(TAG, "Localizacao do impacto obtida por IP");
+        }
+        return p_c_resolved;
+    }
+
+    ESP_LOGW(TAG, "Falha ao obter localizacao IP do impacto: %s",
+             esp_err_to_name(s32_err));
+    return p_c_payload;
 }
 
 static esp_err_t prv_MQTT_UpdatePendingLocation(const char *p_c_payload)
@@ -750,11 +767,16 @@ static void prv_MQTT_ProcessPendingImpact(void)
 
     const char *p_c_payload =
         s_st_pending_store.aac_payloads[s_st_pending_store.u16_head];
+    char ac_resolved_payload[MQTT_JSON_BUFFER_MAX];
+    p_c_payload = prv_MQTT_ResolveImpactLocation(
+        p_c_payload, ac_resolved_payload, sizeof(ac_resolved_payload));
     int s32_msg_id = esp_mqtt_client_publish(s_h_mqtt_client, s_ac_impact_topic,
                                              p_c_payload, 0, 2, 0);
     if (s32_msg_id >= 0) {
         s_s32_impact_msg_id = s32_msg_id;
         s_b_impact_inflight = true;
+        ESP_LOGI(TAG, "Payload publicado em %s: %s",
+                 s_ac_impact_topic, p_c_payload);
         ESP_LOGI(TAG, "Impacto pendente enviado ao MQTT (msg_id=%d)", s32_msg_id);
         return;
     }
@@ -811,7 +833,7 @@ static void prv_MQTT_ProcessPendingLocation(void)
         s_st_pending_location_store
             .aac_payloads[s_st_pending_location_store.u16_head];
     char ac_resolved_payload[MQTT_JSON_BUFFER_MAX];
-    esp_err_t s32_err = prv_MQTT_ResolvePendingLocation(
+    esp_err_t s32_err = prv_MQTT_ResolveLocationPayload(
         p_c_payload, ac_resolved_payload, sizeof(ac_resolved_payload));
     if (s32_err != ESP_OK) {
         ESP_LOGW(TAG,
@@ -1042,9 +1064,17 @@ void MQTT_TelemetryTask(void *p_v_parameters)
                     ESP_LOGE(TAG, "Falha ao salvar impacto no NVS: %s",
                              esp_err_to_name(s32_err));
                     if (s_b_connected && s_h_mqtt_client != NULL) {
+                        char ac_resolved_payload[MQTT_JSON_BUFFER_MAX];
+                        const char *p_c_publish_payload =
+                            prv_MQTT_ResolveImpactLocation(
+                                ac_json, ac_resolved_payload,
+                                sizeof(ac_resolved_payload));
                         int s32_msg_id = esp_mqtt_client_publish(
-                            s_h_mqtt_client, s_ac_impact_topic, ac_json, 0, 2, 0);
+                            s_h_mqtt_client, s_ac_impact_topic,
+                            p_c_publish_payload, 0, 2, 0);
                         if (s32_msg_id >= 0) {
+                            ESP_LOGI(TAG, "Payload publicado em %s: %s",
+                                     s_ac_impact_topic, p_c_publish_payload);
                             ESP_LOGW(TAG, "Impacto enviado sem persistencia NVS (msg_id=%d)",
                                      s32_msg_id);
                         } else {

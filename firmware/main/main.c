@@ -398,6 +398,21 @@ void app_main(void)
 			 s_st_last_impact.f32_velocity_mps,
 			 s_st_last_impact.f32_temperature_c);
 
+            if (s_b_gps_data_available_at_impact) {
+                ESP_LOGI(TAG,
+                         "GPS no impacto: fix=%s | lat=%.7f | lon=%.7f | alt=%.2f m | "
+                         "vel=%.2f km/h | curso=%.2f graus | satelites=%u",
+                         s_st_gps_data_at_impact.b_position_valid ? "valido" : "invalido",
+                         s_st_gps_data_at_impact.f64_latitude_deg,
+                         s_st_gps_data_at_impact.f64_longitude_deg,
+                         s_st_gps_data_at_impact.f32_altitude_m,
+                         s_st_gps_data_at_impact.f32_speed_kmh,
+                         s_st_gps_data_at_impact.f32_course_deg,
+                         (unsigned)s_st_gps_data_at_impact.u8_satellites);
+            } else {
+                ESP_LOGW(TAG, "GPS no impacto: dados indisponiveis");
+            }
+
             Mqtt_TelemetryData_t st_telemetry_data = {
                 .e_type = MQTT_TELEMETRY_TYPE_IMPACT,
                 .st_impact = s_st_last_impact,
