@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "main.c"
         "mpu6050_impact.c"
+        "mpu6050_fft.c"
         "gps_neo_m8n.c"
         "mqtt_telemetry.c"
         "remote_config.c"

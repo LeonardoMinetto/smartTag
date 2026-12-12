@@ -3,6 +3,7 @@
 #include "driver/i2c.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "mpu6050_fft.h"
 
 #define TAG "MPU6050_IMPACT"
 
@@ -98,12 +99,12 @@ esp_err_t MPU6050_ImpactInit(int s32_i2c_port, uint8_t u8_i2c_address,
     s32_err = prv_MPU6050_WriteReg(REG_PWR_MGMT_1, 0x01);
     if (s32_err != ESP_OK) return s32_err;
 
-    // Configura o filtro passa-baixa digital (DLPF = 3 -> ~44Hz pro accel)
+    // Mantem o DLPF existente (44 Hz) e usa o divisor coerente com 200 Hz.
     s32_err = prv_MPU6050_WriteReg(REG_CONFIG, 0x03);
     if (s32_err != ESP_OK) return s32_err;
 
-    // Divisor de taxa de amostragem em 0 pra manter 1 kHz interno
-    s32_err = prv_MPU6050_WriteReg(REG_SMPLRT_DIV, 0x00);
+    // 1 kHz / (1 + 4) = 200 amostras por segundo.
+    s32_err = prv_MPU6050_WriteReg(REG_SMPLRT_DIV, 0x04);
     if (s32_err != ESP_OK) return s32_err;
 
     // Ajusta o fundo de escala do giroscópio (bits 4:3)
@@ -177,17 +178,24 @@ void MPU6050_ImpactTask(void *p_v_parameters)
 {
     (void)p_v_parameters;
 
-    // Guarda o tempo inicial pra calcular o dt de integração
+    // A aquisição usa 200 Hz e continua durante o debounce de impacto.
+    const TickType_t x_interval_ticks =
+        pdMS_TO_TICKS(s_st_cfg.u32_sample_period_ms);
+    TickType_t x_last_wake_time = xTaskGetTickCount();
     int64_t s64_previous_us = esp_timer_get_time();
+    int64_t s64_debounce_until_us = 0;
+    int64_t s64_last_fft_log_us = 0;
 
     for (;;) {
+        vTaskDelayUntil(&x_last_wake_time, x_interval_ticks);
+
         float f32_ax, f32_ay, f32_az, f32_temp;
 
         // Puxa as leituras atuais de aceleração
         esp_err_t s32_err = prv_MPU6050_ReadAcceleration(&f32_ax, &f32_ay, &f32_az, &f32_temp);
         if (s32_err != ESP_OK) {
             ESP_LOGW(TAG, "Falha na leitura do I2C do acelerometro: %s", esp_err_to_name(s32_err));
-            vTaskDelay(pdMS_TO_TICKS(s_st_cfg.u32_sample_period_ms));
+            MPU6050_FftResetBlock();
             continue;
         }
 
@@ -207,13 +215,32 @@ void MPU6050_ImpactTask(void *p_v_parameters)
         // Calcula o módulo do vetor resultante: sqrt(ax² + ay² + az²)
         float f32_magnitude = sqrtf(f32_ax * f32_ax + f32_ay * f32_ay + f32_az * f32_az);
 
+        // Alimenta o mesmo módulo bruto ao filtro independente da detecção de impactos.
+        bool b_fft_block_complete =
+            MPU6050_FftAddMagnitude(f32_magnitude, s64_now_us);
+        if (b_fft_block_complete) {
+            Mpu6050_FftResult_t st_fft_result;
+            if (s64_now_us - s64_last_fft_log_us >= 5000000 &&
+                MPU6050_FftGetResult(&st_fft_result) &&
+                st_fft_result.b_valid) {
+                s64_last_fft_log_us = s64_now_us;
+                ESP_LOGI(TAG,
+                         "FFT: dominancia %.2f Hz / %.3f m/s2 | RMS %.3f m/s2 | fs_eff %.2f Hz",
+                         st_fft_result.f32_dominant_frequency_hz,
+                         st_fft_result.f32_dominant_amplitude_mps2,
+                         st_fft_result.f32_filtered_rms_mps2,
+                         st_fft_result.f32_effective_sample_rate_hz);
+            }
+        }
+
         // Tira 1g da gravidade pra saber o quanto sobrou de aceleração dinâmica
         float f32_linear_accel_est = fabsf(f32_magnitude - GRAVITY_MPS2);
 
         // Se passou do limiar configurado, temos um impacto
         double f64_threshold = MPU6050_ImpactGetThreshold();
 
-        if (f32_linear_accel_est >= f64_threshold) {        
+        if (f32_linear_accel_est >= f64_threshold &&
+            s64_now_us >= s64_debounce_until_us) {
             Mpu6050_ImpactEvent_t st_event = {
                 .b_impact = true,
                 .f32_velocity_mps = fabsf(s_f32_vx) + fabsf(s_f32_vy) + fabsf(s_f32_vz),
@@ -228,19 +255,13 @@ void MPU6050_ImpactTask(void *p_v_parameters)
                 ESP_LOGW(TAG, "Fila de impactos cheia, descartando evento");
             }
 
-            // Dá um tempinho de 100ms (debounce) pra mesma pancada não engatilhar vários eventos seguidos
-            vTaskDelay(pdMS_TO_TICKS(100));
-
-            // Zera os acumuladores e atualiza o relógio pós-delay
+            // Debounce por timestamp sem interromper a coleta da FFT.
+            s64_debounce_until_us = s64_now_us + 100000;
             s_f32_vx = 0.0f;
             s_f32_vy = 0.0f;
             s_f32_vz = 0.0f;
             s64_previous_us = esp_timer_get_time();
-            continue;
         }
-
-        // Espera o período configurado antes da próxima amostra
-        vTaskDelay(pdMS_TO_TICKS(s_st_cfg.u32_sample_period_ms));
     }
 }
 

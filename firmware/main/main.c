@@ -24,6 +24,7 @@
 #include "esp_wifi.h"
 #include "esp_eap_client.h"
 #include "mpu6050_impact.h"
+#include "mpu6050_fft.h"
 #include "gps_neo_m8n.h"
 #include "mqtt_telemetry.h"
 #include "remote_config.h"
@@ -339,6 +340,9 @@ void app_main(void)
         .u8_gyro_range = 0
     };
     bool b_mpu_ready = prv_MAIN_InitMpuWithFallback(&st_mpu_config);
+    if (b_mpu_ready) {
+        MPU6050_FftInit();
+    }
 
     s32_err = GPS_Init(GPS_UART_PORT, GPS_UART_RX_GPIO, GPS_UART_TX_GPIO, GPS_BAUD_RATE, GPS_RX_BUFFER_SIZE);
     if (s32_err != ESP_OK) {
